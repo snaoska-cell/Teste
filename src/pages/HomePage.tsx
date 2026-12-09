@@ -10,79 +10,70 @@ interface HomePageProps {
 export function HomePage({ onNavigate, user }: HomePageProps) {
   return (
     <div className="space-y-24 pb-24">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-white/8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-12 pb-16 lg:pt-16 lg:pb-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
-              <p className="text-xs font-medium tracking-wider text-[#2dd4bf]">
-                Serveur Roleplay Francophone · Saison 03
-              </p>
-              <h1
-                className="font-display font-bold tracking-tight text-[#f4f4f7] leading-[1.08]"
-                style={{ fontSize: 'clamp(2.25rem, 4vw, 3.75rem)', textWrap: 'balance' }}
-              >
-                L’univers Aetheria RP, bâti pour l’immersion durable.
-              </h1>
-              <p className="text-base sm:text-lg leading-relaxed text-[#a8a8b8] max-w-xl">
-                Évoluez dans une métropole vivante dotée d’une économie maîtrisée, de factions
-                structurées et d’une équipe d’encadrement attentive. Rejoignez les rangs du staff ou
-                gérez votre parcours depuis votre Espace Joueur.
-              </p>
+      {/* Immersive Hero Section with Centered Legend & Matte Copper-Amber Stats */}
+      <section className="relative overflow-hidden border-b border-[#1f1f26] bg-[#050507]">
+        <div className="pointer-events-none absolute inset-0">
+          <ResilientImage
+            src="/src/assets/images/hero_aetheria_city_1796778232057.jpg"
+            alt="Panorama nocturne de la métropole Aetheria RP"
+            className="h-full w-full object-cover opacity-22"
+            fallbackLabel="Panorama Aetheria RP"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#050507]/88 via-[#050507]/80 to-[#050507]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(180,83,9,0.08),transparent_60%)]" />
+        </div>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/offres')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#2dd4bf] px-5 py-3 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Découvrir les offres
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/espace-joueur')}
-                  className="inline-flex items-center gap-2 rounded-lg border border-white/14 bg-[#16161e] px-5 py-3 text-sm font-semibold text-[#f4f4f7] hover:border-[#2dd4bf]/60 hover:text-[#2dd4bf] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {user ? 'Accéder à mon compte' : 'Espace Joueur'}
-                </button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6 flex">
-              <div className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-[#16161e] min-h-[280px] lg:min-h-[400px]">
-                <ResilientImage
-                  src="/src/assets/images/hero_aetheria_city_1796778232057.jpg"
-                  alt="Panorama nocturne de la métropole Aetheria RP"
-                  className="h-full w-full object-cover"
-                  fallbackLabel="Panorama Aetheria RP"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0f0f14] via-[#0f0f14]/25 to-transparent" />
-                <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#d6d6e3]">
-                  <span className="font-medium text-[#f4f4f7]">Baie Centrale d’Aetheria</span>
-                  <span className="text-[#9898a8]">Recrutement staff ouvert</span>
-                </div>
-              </div>
-            </div>
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-16 lg:pt-24 lg:pb-20 space-y-14">
+          <div className="mx-auto max-w-3xl text-center space-y-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#d97706]">
+              Serveur Roleplay Francophone · Saison 03
+            </p>
+            <h1
+              className="font-display font-bold tracking-tight text-white leading-[1.08] mx-auto"
+              style={{ fontSize: 'clamp(2.25rem, 4.4vw, 3.75rem)', textWrap: 'balance' }}
+            >
+              L’univers Aetheria RP, bâti pour l’immersion durable.
+            </h1>
+            <p className="text-base sm:text-lg leading-relaxed text-[#a1a1aa] max-w-2xl mx-auto">
+              Évoluez dans une métropole vivante dotée d’une économie maîtrisée, de factions
+              structurées et d’une équipe d’encadrement attentive. Découvrez le règlement, nos
+              postes ouverts et votre Espace Joueur.
+            </p>
           </div>
 
-          {/* 4-column structured facts strip below hero split */}
-          <div className="mt-14 grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-white/8 bg-white/8">
-            <div className="bg-[#13131a] px-5 py-4">
-              <div className="font-mono text-xl font-semibold text-[#2dd4bf] tabular-nums">128 Slots</div>
-              <div className="mt-1 text-xs text-[#9898a8]">Infrastructure dédiée haute fréquence</div>
+          {/* Key Statistics Bar at Bottom of Hero */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f]/95 px-6 py-5 text-center backdrop-blur-sm">
+              <div className="font-display text-3xl sm:text-4xl font-bold text-[#d97706] tabular-nums">
+                1200+
+              </div>
+              <div className="mt-1.5 text-xs sm:text-sm text-[#a1a1aa]">
+                Joueurs actifs & inscrits
+              </div>
             </div>
-            <div className="bg-[#13131a] px-5 py-4">
-              <div className="font-mono text-xl font-semibold text-[#f4f4f7] tabular-nums">5 Pôles</div>
-              <div className="mt-1 text-xs text-[#9898a8]">Modération, Dev, Rédaction, Support, Event</div>
+            <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f]/95 px-6 py-5 text-center backdrop-blur-sm">
+              <div className="font-display text-3xl sm:text-4xl font-bold text-[#d97706] tabular-nums">
+                40
+              </div>
+              <div className="mt-1.5 text-xs sm:text-sm text-[#a1a1aa]">
+                Factions & entreprises
+              </div>
             </div>
-            <div className="bg-[#13131a] px-5 py-4">
-              <div className="font-mono text-xl font-semibold text-[#f4f4f7] tabular-nums">24 / 7</div>
-              <div className="mt-1 text-xs text-[#9898a8]">Suivi en temps réel de vos candidatures</div>
+            <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f]/95 px-6 py-5 text-center backdrop-blur-sm">
+              <div className="font-display text-3xl sm:text-4xl font-bold text-[#d97706] tabular-nums">
+                24/7
+              </div>
+              <div className="mt-1.5 text-xs sm:text-sm text-[#a1a1aa]">
+                Modération & support
+              </div>
             </div>
-            <div className="bg-[#13131a] px-5 py-4">
-              <div className="font-mono text-xl font-semibold text-[#f4f4f7] tabular-nums">Strict RP</div>
-              <div className="mt-1 text-xs text-[#9898a8]">Cohérence narrative et économie réaliste</div>
+            <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f]/95 px-6 py-5 text-center backdrop-blur-sm">
+              <div className="font-display text-3xl sm:text-4xl font-bold text-[#d97706] tabular-nums">
+                128
+              </div>
+              <div className="mt-1.5 text-xs sm:text-sm text-[#a1a1aa]">
+                Slots serveur haute fréquence
+              </div>
             </div>
           </div>
         </div>
@@ -91,17 +82,20 @@ export function HomePage({ onNavigate, user }: HomePageProps) {
       {/* Core Pillars Section */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 space-y-12">
         <div className="max-w-2xl space-y-3">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#f4f4f7]">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
+            Architecture du Monde
+          </p>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
             Un serveur pensé pour le jeu de rôle exigeant
           </h2>
-          <p className="text-sm sm:text-base text-[#9898a8] leading-relaxed">
+          <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
             Chaque système sur Aetheria RP repose sur l’équilibre entre liberté narrative, outils
             sur mesure et accompagnement constant de la communauté.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-white/8 bg-[#16161e] flex flex-col">
+          <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] flex flex-col">
             <div className="aspect-[16/10] w-full overflow-hidden">
               <ResilientImage
                 src="/src/assets/images/world_district_night_1796778232464.jpg"
@@ -112,30 +106,30 @@ export function HomePage({ onNavigate, user }: HomePageProps) {
             </div>
             <div className="p-6 sm:p-8 space-y-3 flex-1 flex flex-col justify-between">
               <div className="space-y-3">
-                <span className="text-xs font-medium text-[#2dd4bf]">01. Économie & Vie Civile</span>
-                <h3 className="font-display text-xl font-semibold text-[#f4f4f7]">
+                <span className="text-xs font-semibold text-[#d97706]">01. Économie & Vie Civile</span>
+                <h3 className="font-display text-xl font-semibold text-white">
                   Quartiers dynamiques et entreprises gérées par les joueurs
                 </h3>
-                <p className="text-sm text-[#9898a8] leading-relaxed">
+                <p className="text-sm text-[#a1a1aa] leading-relaxed">
                   De la reprise de commerces locaux aux opérations logistiques complexes, chaque
                   citoyen influence directement le tissu économique et politique de la ville.
                 </p>
               </div>
-              <div className="pt-4 flex items-center gap-6 text-xs text-[#a8a8b8]">
+              <div className="pt-4 flex items-center gap-6 text-xs text-[#a1a1aa]">
                 <span className="inline-flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-[#2dd4bf]" />
+                  <Compass className="w-3.5 h-3.5 text-[#b45309]" />
                   Zones détaillées
                 </span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#2dd4bf]" />
+                  <Users className="w-3.5 h-3.5 text-[#b45309]" />
                   Factions légales & illégales
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 overflow-hidden rounded-2xl border border-white/8 bg-[#16161e] flex flex-col">
+          <div className="lg:col-span-5 overflow-hidden rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] flex flex-col">
             <div className="aspect-[4/3] w-full overflow-hidden">
               <ResilientImage
                 src="/src/assets/images/world_command_center_1796778232542.jpg"
@@ -146,22 +140,24 @@ export function HomePage({ onNavigate, user }: HomePageProps) {
             </div>
             <div className="p-6 sm:p-8 space-y-4 flex-1 flex flex-col justify-between">
               <div className="space-y-3">
-                <span className="text-xs font-medium text-[#2dd4bf]">02. Encadrement & Technique</span>
-                <h3 className="font-display text-xl font-semibold text-[#f4f4f7]">
+                <span className="text-xs font-semibold text-[#d97706]">
+                  02. Encadrement & Technique
+                </span>
+                <h3 className="font-display text-xl font-semibold text-white">
                   Une équipe staff réactive et transparente
                 </h3>
-                <p className="text-sm text-[#9898a8] leading-relaxed">
-                  Nos développeurs, modérateurs et rédacteurs collaborent au quotidien pour maintenir
-                  un environnement sain, sans abus et techniquement fluide.
+                <p className="text-sm text-[#a1a1aa] leading-relaxed">
+                  Nos développeurs, helpers et rédacteurs collaborent au quotidien pour maintenir un
+                  environnement sain, sans abus et techniquement fluide.
                 </p>
               </div>
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => onNavigate('/offres')}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#2dd4bf] hover:text-[#5eead4] transition-colors cursor-pointer"
+                  onClick={() => onNavigate('/nous-rejoindre')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2.5 text-xs font-semibold text-[#050507] transition-colors duration-200 cursor-pointer"
                 >
-                  Consulter les postes ouverts
+                  Nous rejoindre
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -172,15 +168,15 @@ export function HomePage({ onNavigate, user }: HomePageProps) {
 
       {/* Conversion / Contact & Player Portal Callout */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="rounded-2xl border border-white/10 bg-[#16161e] p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+        <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
           <div className="space-y-3 max-w-2xl">
-            <span className="text-xs font-medium text-[#2dd4bf]">03. Rejoindre l’aventure</span>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#f4f4f7]">
+            <span className="text-xs font-semibold text-[#d97706]">03. Rejoindre l’aventure</span>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
               Prêt à contribuer au développement d’Aetheria RP ?
             </h2>
-            <p className="text-sm sm:text-base text-[#9898a8] leading-relaxed">
-              Créez votre Espace Joueur vérifié pour postuler à nos offres de recrutement, suivre
-              l’avancement de vos dossiers ou contacter directement notre administration.
+            <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
+              Créez votre Espace Joueur vérifié pour nous rejoindre, suivre l’avancement de vos
+              candidatures ou contacter directement notre administration.
             </p>
           </div>
 
@@ -188,7 +184,7 @@ export function HomePage({ onNavigate, user }: HomePageProps) {
             <button
               type="button"
               onClick={() => onNavigate('/espace-joueur')}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#2dd4bf] px-5 py-3 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-3 text-sm font-semibold text-[#050507] transition-colors duration-200 whitespace-nowrap cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4" />
               {user ? 'Mon Espace Joueur' : 'Créer un compte'}
@@ -196,7 +192,7 @@ export function HomePage({ onNavigate, user }: HomePageProps) {
             <button
               type="button"
               onClick={() => onNavigate('/contact')}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/14 bg-[#0f0f14] px-5 py-3 text-sm font-semibold text-[#f4f4f7] hover:border-[#2dd4bf]/50 hover:text-[#2dd4bf] transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-[#121216] px-5 py-3 text-sm font-semibold text-[#e4e4e7] hover:border-zinc-700 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               <Mail className="w-4 h-4" />
               Nous contacter

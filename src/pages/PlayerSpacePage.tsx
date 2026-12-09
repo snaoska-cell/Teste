@@ -6,8 +6,10 @@ import {
   FileText,
   KeyRound,
   MailCheck,
+  MessageSquare,
   RefreshCw,
   Settings,
+  X,
   XCircle,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
@@ -43,7 +45,7 @@ function StatusIndicator({ status }: { status: ApplicationStatus }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d97706]">
       <Clock className="w-3.5 h-3.5" />
       En attente
     </span>
@@ -86,6 +88,13 @@ export function PlayerSpacePage({
   const [appsLoading, setAppsLoading] = useState(false);
   const [appsError, setAppsError] = useState<string | null>(null);
   const [expandedAppId, setExpandedAppId] = useState<number | null>(null);
+
+  // Appeal modal states
+  const [appealTargetApp, setAppealTargetApp] = useState<ApplicationRecord | null>(null);
+  const [appealMessageInput, setAppealMessageInput] = useState('');
+  const [appealSubmitting, setAppealSubmitting] = useState(false);
+  const [appealError, setAppealError] = useState<string | null>(null);
+  const [appealSuccess, setAppealSuccess] = useState<string | null>(null);
 
   // Settings states
   const [settingsPseudo, setSettingsPseudo] = useState(user?.pseudo || '');
@@ -144,14 +153,21 @@ export function PlayerSpacePage({
       });
       onAuthSuccess(res.token, res.user);
       if (pendingOfferId) {
-        onNavigate('/offres');
+        onNavigate('/nous-rejoindre');
       }
     } catch (err) {
-      if (err instanceof ApiError && err.data?.needsVerification) {
-        const targetEmail = typeof err.data.email === 'string' ? err.data.email : email.trim();
+      if (
+        err instanceof ApiError &&
+        (err.data?.unverified === true || err.data?.needsVerification === true || err.status === 403)
+      ) {
+        const targetEmail = typeof err.data?.email === 'string' ? err.data.email : email.trim();
         setEmail(targetEmail);
+        setCode('');
         setAuthMode('verify');
-        setAuthNotice(err.message);
+        setAuthNotice(
+          err.message ||
+            "Votre compte n'est pas encore vérifié. Un nouveau code à 6 chiffres vient d'être envoyé par e-mail."
+        );
       } else {
         setAuthError(err instanceof ApiError ? err.message : 'Échec de connexion.');
       }
@@ -193,7 +209,7 @@ export function PlayerSpacePage({
       });
       onAuthSuccess(res.token, res.user);
       if (pendingOfferId) {
-        onNavigate('/offres');
+        onNavigate('/nous-rejoindre');
       }
     } catch (err) {
       setAuthError(err instanceof ApiError ? err.message : 'Code invalide.');
@@ -289,28 +305,66 @@ export function PlayerSpacePage({
     }
   };
 
+  const handleSubmitAppeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !appealTargetApp) return;
+    const trimmed = appealMessageInput.trim();
+    if (trimmed.length < 10) {
+      setAppealError('Votre message de contestation doit contenir au moins 10 caractères.');
+      return;
+    }
+
+    setAppealError(null);
+    setAppealSuccess(null);
+    setAppealSubmitting(true);
+    try {
+      const res = await apiFetch<{ message: string; application: ApplicationRecord }>(
+        `/api/applications/${appealTargetApp.id}/appeal`,
+        {
+          method: 'POST',
+          token,
+          body: { appeal_message: trimmed },
+        }
+      );
+      setApplications((prev) =>
+        prev.map((item) => (item.id === appealTargetApp.id ? res.application : item))
+      );
+      setAppealSuccess(res.message);
+      setAppealTargetApp(null);
+      setAppealMessageInput('');
+    } catch (err) {
+      setAppealError(
+        err instanceof ApiError ? err.message : "Erreur lors de l'envoi de votre contestation."
+      );
+    } finally {
+      setAppealSubmitting(false);
+    }
+  };
+
   // --- Authenticated Account View ---
   if (user && token) {
     return (
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-10 overflow-x-hidden max-w-full">
         {/* Account Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-white/8">
-          <div className="space-y-2">
-            <p className="text-xs font-medium tracking-wider text-[#2dd4bf]">Espace Joueur</p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#f4f4f7]">
+        <div className="min-w-0 flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-[#1f1f26]">
+          <div className="min-w-0 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
+              Espace Joueur
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white break-words">
               Mon compte — {user.pseudo}
             </h1>
-            <p className="text-sm text-[#9898a8]">{user.email}</p>
+            <p className="text-sm text-[#a1a1aa] break-all">{user.email}</p>
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#16161e] p-1 self-start sm:self-auto">
+          <div className="flex items-center gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-1 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setActiveTab('applications')}
-              className={`inline-flex items-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'applications'
-                  ? 'bg-[#2dd4bf] text-[#081111]'
-                  : 'text-[#a6a6b8] hover:text-[#f4f4f7]'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -319,10 +373,10 @@ export function PlayerSpacePage({
             <button
               type="button"
               onClick={() => setActiveTab('settings')}
-              className={`inline-flex items-center gap-2 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === 'settings'
-                  ? 'bg-[#2dd4bf] text-[#081111]'
-                  : 'text-[#a6a6b8] hover:text-[#f4f4f7]'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
               <Settings className="w-3.5 h-3.5" />
@@ -333,23 +387,29 @@ export function PlayerSpacePage({
 
         {/* Tab 1: Mes candidatures */}
         {activeTab === 'applications' && (
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-xl font-semibold text-[#f4f4f7]">
+              <h2 className="font-display text-xl font-semibold text-white">
                 Suivi de vos candidatures ({applications.length})
               </h2>
               <button
                 type="button"
                 onClick={loadApplications}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#16161e] px-3 py-1.5 text-xs font-medium text-[#d0d0de] hover:border-[#2dd4bf]/50 hover:text-[#2dd4bf] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#121216] px-3.5 py-2 text-xs font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${appsLoading ? 'animate-spin' : ''}`} />
                 Actualiser
               </button>
             </div>
 
+            {appealSuccess && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                {appealSuccess}
+              </div>
+            )}
+
             {appsError && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
                 {appsError}
               </div>
             )}
@@ -359,24 +419,24 @@ export function PlayerSpacePage({
                 {[1, 2].map((n) => (
                   <div
                     key={n}
-                    className="h-24 rounded-xl border border-white/8 bg-[#16161e] animate-pulse"
+                    className="h-24 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] animate-pulse"
                   />
                 ))}
               </div>
             ) : applications.length === 0 ? (
-              <div className="rounded-2xl border border-white/8 bg-[#16161e] p-10 text-center space-y-4">
-                <p className="text-base font-medium text-[#f4f4f7]">
+              <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-10 text-center space-y-4">
+                <p className="text-base font-medium text-white">
                   Vous n’avez pas encore déposé de candidature.
                 </p>
-                <p className="text-sm text-[#9898a8] max-w-md mx-auto">
+                <p className="text-sm text-[#a1a1aa] max-w-md mx-auto">
                   Consultez nos postes ouverts et rejoignez l’équipe d’Aetheria RP.
                 </p>
                 <button
                   type="button"
-                  onClick={() => onNavigate('/offres')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#2dd4bf] px-4 py-2.5 text-xs font-semibold text-[#081111] hover:bg-[#5eead4] transition-colors cursor-pointer"
+                  onClick={() => onNavigate('/nous-rejoindre')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2.5 text-xs font-semibold text-[#050507] transition-colors duration-200 cursor-pointer"
                 >
-                  Voir les offres de recrutement
+                  Nous rejoindre
                 </button>
               </div>
             ) : (
@@ -386,12 +446,12 @@ export function PlayerSpacePage({
                   return (
                     <div
                       key={app.id}
-                      className="rounded-xl border border-white/8 bg-[#16161e] overflow-hidden"
+                      className="rounded-xl border border-[#1f1f26] bg-[#0c0c0f] overflow-hidden"
                     >
                       <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#9898a8]">
-                            <span className="font-mono tabular-nums">#{app.id}</span>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#a1a1aa]">
+                            <span className="font-mono tabular-nums text-[#d97706]">#{app.id}</span>
                             <span aria-hidden="true">·</span>
                             <span className="tabular-nums">
                               Envoyée le {formatDate(app.created_at)}
@@ -399,53 +459,195 @@ export function PlayerSpacePage({
                             <span aria-hidden="true">·</span>
                             <span>Discord : {app.discord}</span>
                           </div>
-                          <h3 className="font-display text-lg font-semibold text-[#f4f4f7]">
+                          <h3 className="font-display text-lg font-semibold text-white">
                             {app.position}
                           </h3>
                         </div>
 
-                        <div className="flex items-center gap-4 shrink-0">
+                        <div className="flex flex-wrap items-center gap-3 shrink-0">
+                          {(app.status === 'Acceptée' || app.status === 'Refusée') &&
+                            app.total_score !== null &&
+                            app.total_score !== undefined && (
+                              <span
+                                className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold tabular-nums ${
+                                  app.status === 'Acceptée'
+                                    ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                                    : 'border-red-500/40 bg-red-950/50 text-red-200'
+                                }`}
+                              >
+                                Score : {app.total_score}/100
+                              </span>
+                            )}
                           <StatusIndicator status={app.status} />
                           <button
                             type="button"
                             onClick={() =>
                               setExpandedAppId(isExpanded ? null : app.id)
                             }
-                            className="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-[#d4d4e0] hover:border-[#2dd4bf]/50 hover:text-[#2dd4bf] transition-colors cursor-pointer"
+                            className="rounded-xl border border-zinc-800 bg-[#121216] px-3.5 py-1.5 text-xs font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white transition-colors cursor-pointer"
                           >
                             {isExpanded ? 'Masquer' : 'Détails'}
                           </button>
                         </div>
                       </div>
 
+                      {app.status === 'Refusée' && app.refusal_reason && (
+                        <div className="mx-5 mb-4 rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 space-y-1">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-red-300">
+                            <XCircle className="w-3.5 h-3.5 shrink-0" />
+                            Motif du refus communiqué par l’équipe
+                          </p>
+                          <p className="text-xs sm:text-sm text-red-100 whitespace-pre-line leading-relaxed">
+                            {app.refusal_reason}
+                          </p>
+                        </div>
+                      )}
+
                       {isExpanded && (
-                        <div className="border-t border-white/8 bg-[#121218] px-5 py-4 space-y-3 text-sm">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#9898a8]">
+                        <div className="border-t border-[#1f1f26] bg-[#08080b] px-5 py-4 space-y-3 text-sm">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#a1a1aa]">
                             <div>
-                              <span className="font-semibold text-[#d4d4e0]">Disponibilités : </span>
+                              <span className="font-semibold text-white">Microphone : </span>
+                              {app.has_microphone || 'Non précisé'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-white">Déjà été staff : </span>
+                              {app.was_staff_before || 'Non précisé'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-white">Disponibilités : </span>
                               {app.availability || 'Non précisées'}
                             </div>
                             <div>
-                              <span className="font-semibold text-[#d4d4e0]">Âge : </span>
+                              <span className="font-semibold text-white">Âge : </span>
                               <span className="tabular-nums">{app.age ?? 'Non précisé'}</span>
                             </div>
                           </div>
                           {app.experience && (
                             <div>
-                              <p className="text-xs font-semibold text-[#d4d4e0] mb-1">
-                                Expérience
+                              <p className="text-xs font-semibold text-white mb-1">
+                                Expérience staff (informatif)
                               </p>
-                              <p className="text-xs sm:text-sm text-[#9898a8] whitespace-pre-line">
+                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
                                 {app.experience}
                               </p>
                             </div>
                           )}
+                          {app.why_aetheria && (
+                            <div>
+                              <p className="text-xs font-semibold text-white mb-1">
+                                Pourquoi Aetheria RP ?
+                              </p>
+                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                {app.why_aetheria}
+                              </p>
+                            </div>
+                          )}
                           <div>
-                            <p className="text-xs font-semibold text-[#d4d4e0] mb-1">Motivation</p>
-                            <p className="text-xs sm:text-sm text-[#b4b4c4] whitespace-pre-line">
+                            <p className="text-xs font-semibold text-white mb-1">
+                              Motivation générale
+                            </p>
+                            <p className="text-xs sm:text-sm text-neutral-300 whitespace-pre-line">
                               {app.motivation}
                             </p>
                           </div>
+                          {app.conflict_situation && (
+                            <div>
+                              <p className="text-xs font-semibold text-white mb-1">
+                                Mise en situation 1 (Conflit joueurs)
+                              </p>
+                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                {app.conflict_situation}
+                              </p>
+                            </div>
+                          )}
+                          {app.impartiality_situation && (
+                            <div>
+                              <p className="text-xs font-semibold text-white mb-1">
+                                Mise en situation 2 (Impartialité)
+                              </p>
+                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                {app.impartiality_situation}
+                              </p>
+                            </div>
+                          )}
+                          {app.urgency_situation && (
+                            <div>
+                              <p className="text-xs font-semibold text-white mb-1">
+                                Mise en situation 3 (Gestion de l’urgence)
+                              </p>
+                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                {app.urgency_situation}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {app.status === 'Refusée' &&
+                        (!app.appeal_status || app.appeal_status === 'none') && (
+                          <div className="border-t border-[#1f1f26]/70 px-5 py-2.5 flex items-center justify-end bg-[#0a0a0d]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAppealTargetApp(app);
+                                setAppealMessageInput('');
+                                setAppealError(null);
+                              }}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#a1a1aa] hover:text-[#d97706] transition-colors cursor-pointer"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              Contester la décision du staff
+                            </button>
+                          </div>
+                        )}
+
+                      {app.appeal_status === 'pending' && (
+                        <div className="border-t border-[#1f1f26]/70 px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[#0a0a0d]">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/40 bg-amber-600/10 px-2.5 py-1 text-xs font-medium text-[#d97706]">
+                            <Clock className="w-3.5 h-3.5" />
+                            Contestation en cours
+                          </span>
+                        </div>
+                      )}
+
+                      {app.appeal_status === 'accepted' && (
+                        <div className="border-t border-[#1f1f26]/70 px-5 py-3.5 space-y-2 bg-[#0b1a14]">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Contestation acceptée — Dossier réévalué
+                          </span>
+                          {app.appeal_reply && (
+                            <p className="text-xs sm:text-sm text-emerald-100/90 whitespace-pre-line leading-relaxed">
+                              {app.appeal_reply}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {app.appeal_status === 'rejected' && (
+                        <div className="border-t border-[#1f1f26]/70 px-5 py-3.5 space-y-2 bg-[#1a0d10]">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300">
+                            <XCircle className="w-3.5 h-3.5" />
+                            Contestation refusée — Décision définitive
+                          </span>
+                          {app.appeal_reply && (
+                            <p className="text-xs sm:text-sm text-rose-100/90 whitespace-pre-line leading-relaxed">
+                              {app.appeal_reply}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {app.appeal_status === 'replied' && app.appeal_reply && (
+                        <div className="border-t border-[#1f1f26]/70 px-5 py-3 space-y-2 bg-[#0a0a0d]">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            Réponse du staff à votre contestation
+                          </span>
+                          <p className="text-xs sm:text-sm text-[#e4e4e7] whitespace-pre-line leading-relaxed">
+                            {app.appeal_reply}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -458,42 +660,42 @@ export function PlayerSpacePage({
 
         {/* Tab 2: Paramètres */}
         {activeTab === 'settings' && (
-          <div className="max-w-xl rounded-2xl border border-white/10 bg-[#16161e] p-6 sm:p-8 space-y-6">
+          <div className="min-w-0 max-w-xl rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 sm:p-8 space-y-6">
             <div>
-              <h2 className="font-display text-xl font-semibold text-[#f4f4f7]">
+              <h2 className="font-display text-xl font-semibold text-white">
                 Paramètres du compte
               </h2>
-              <p className="mt-1 text-sm text-[#9898a8]">
+              <p className="mt-1 text-sm text-[#a1a1aa]">
                 Modifiez votre pseudo affiché ou mettez à jour votre mot de passe.
               </p>
             </div>
 
             {settingsError && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
                 {settingsError}
               </div>
             )}
             {settingsSuccess && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
                 {settingsSuccess}
               </div>
             )}
 
             <form onSubmit={handleUpdateSettings} className="space-y-5">
               <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-[#9898a8]">
+                <label className="block text-xs font-medium text-[#a1a1aa]">
                   Adresse e-mail (non modifiable)
                 </label>
                 <input
                   type="email"
                   value={user.email}
                   readOnly
-                  className="w-full rounded-lg border border-white/10 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#7f7f94] cursor-not-allowed"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-neutral-500 cursor-not-allowed"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="settings-pseudo" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="settings-pseudo" className="block text-xs font-medium text-neutral-300">
                   Pseudo
                 </label>
                 <input
@@ -504,18 +706,18 @@ export function PlayerSpacePage({
                   maxLength={32}
                   value={settingsPseudo}
                   onChange={(e) => setSettingsPseudo(e.target.value)}
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
-              <div className="pt-4 border-t border-white/8 space-y-4">
-                <p className="text-xs font-semibold text-[#f4f4f7]">
+              <div className="pt-4 border-t border-[#1f1f26] space-y-4">
+                <p className="text-xs font-semibold text-white">
                   Changer de mot de passe (optionnel)
                 </p>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="settings-current-pw"
-                    className="block text-xs font-medium text-[#c4c4d4]"
+                    className="block text-xs font-medium text-neutral-300"
                   >
                     Mot de passe actuel
                   </label>
@@ -525,13 +727,13 @@ export function PlayerSpacePage({
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="Requis pour changer le mot de passe"
-                    className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="settings-new-pw"
-                    className="block text-xs font-medium text-[#c4c4d4]"
+                    className="block text-xs font-medium text-neutral-300"
                   >
                     Nouveau mot de passe
                   </label>
@@ -542,7 +744,7 @@ export function PlayerSpacePage({
                     value={settingsNewPassword}
                     onChange={(e) => setSettingsNewPassword(e.target.value)}
                     placeholder="Minimum 6 caractères"
-                    className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                   />
                 </div>
               </div>
@@ -551,12 +753,102 @@ export function PlayerSpacePage({
                 <button
                   type="submit"
                   disabled={settingsSaving}
-                  className="rounded-lg bg-[#2dd4bf] px-5 py-2.5 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] disabled:opacity-50 transition-colors cursor-pointer"
+                  className="rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
                 >
                   {settingsSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
                 </button>
               </div>
             </form>
+          </div>
+        )}
+        {/* Appeal Modal */}
+        {appealTargetApp && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="appeal-modal-title"
+          >
+            <div className="w-full max-w-lg rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 space-y-5">
+              <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#1f1f26]">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#d97706]">
+                    Contestation de décision
+                  </p>
+                  <h3
+                    id="appeal-modal-title"
+                    className="font-display text-lg font-bold text-white mt-1"
+                  >
+                    Dossier #{appealTargetApp.id} — {appealTargetApp.position}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppealTargetApp(null);
+                    setAppealError(null);
+                  }}
+                  aria-label="Fermer la fenêtre"
+                  className="rounded-lg border border-zinc-800 bg-[#121216] p-1.5 text-[#a1a1aa] hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitAppeal} className="space-y-4">
+                <p className="text-xs text-[#a1a1aa] leading-relaxed">
+                  Expliquez calmement et précisément pourquoi vous souhaitez que l’équipe réexamine
+                  votre candidature. Votre message sera transmis au staff et une réponse vous sera
+                  envoyée par e-mail et affichée ici.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="appeal-message-textarea"
+                    className="block text-xs font-semibold text-white"
+                  >
+                    Votre message de contestation <span className="text-rose-400">*</span>
+                  </label>
+                  <textarea
+                    id="appeal-message-textarea"
+                    rows={5}
+                    required
+                    minLength={10}
+                    maxLength={2000}
+                    value={appealMessageInput}
+                    onChange={(e) => setAppealMessageInput(e.target.value)}
+                    placeholder="Précisez les éléments que vous souhaitez apporter ou clarifier..."
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+
+                {appealError && (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+                    {appealError}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppealTargetApp(null);
+                      setAppealError(null);
+                    }}
+                    className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2 text-xs font-semibold text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={appealSubmitting}
+                    className="rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {appealSubmitting ? 'Envoi...' : 'Envoyer la contestation'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
       </div>
@@ -565,18 +857,20 @@ export function PlayerSpacePage({
 
   // --- Unauthenticated View (Login / Register / 6-digit Verify / Forgot / Reset) ---
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
-      <div className="mx-auto max-w-md space-y-6">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 overflow-x-hidden max-w-full">
+      <div className="min-w-0 mx-auto max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <p className="text-xs font-medium tracking-wider text-[#2dd4bf]">Espace Joueur</p>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-[#f4f4f7]">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
+            Espace Joueur
+          </p>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-white">
             {authMode === 'login' && 'Connexion à votre compte'}
             {authMode === 'register' && 'Créer un compte joueur'}
             {authMode === 'verify' && 'Vérification par e-mail'}
             {authMode === 'forgot' && 'Mot de passe oublié'}
             {authMode === 'reset' && 'Nouveau mot de passe'}
           </h1>
-          <p className="text-sm text-[#9898a8]">
+          <p className="text-sm text-[#a1a1aa]">
             {authMode === 'login' &&
               'Accédez à vos candidatures et gérez vos paramètres Aetheria RP.'}
             {authMode === 'register' &&
@@ -591,14 +885,14 @@ export function PlayerSpacePage({
         </div>
 
         {(authMode === 'login' || authMode === 'register') && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#16161e] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-1">
             <button
               type="button"
               onClick={() => switchMode('login')}
               className={`rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 authMode === 'login'
-                  ? 'bg-[#2dd4bf] text-[#081111]'
-                  : 'text-[#a6a6b8] hover:text-[#f4f4f7]'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
               Connexion
@@ -608,8 +902,8 @@ export function PlayerSpacePage({
               onClick={() => switchMode('register')}
               className={`rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 authMode === 'register'
-                  ? 'bg-[#2dd4bf] text-[#081111]'
-                  : 'text-[#a6a6b8] hover:text-[#f4f4f7]'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'text-[#a1a1aa] hover:text-white'
               }`}
             >
               Inscription
@@ -617,14 +911,14 @@ export function PlayerSpacePage({
           </div>
         )}
 
-        <div className="rounded-2xl border border-white/10 bg-[#16161e] p-6 sm:p-8 space-y-5">
+        <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 sm:p-8 space-y-5">
           {authError && (
-            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
               {authError}
             </div>
           )}
           {authNotice && (
-            <div className="rounded-lg border border-[#2dd4bf]/30 bg-[#2dd4bf]/10 px-4 py-3 text-sm text-[#ccfbf1]">
+            <div className="rounded-xl border border-amber-700/35 bg-amber-600/10 px-4 py-3 text-sm text-amber-200/90">
               {authNotice}
             </div>
           )}
@@ -633,7 +927,7 @@ export function PlayerSpacePage({
           {authMode === 'login' && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="login-email" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="login-email" className="block text-xs font-medium text-neutral-300">
                   Adresse e-mail
                 </label>
                 <input
@@ -643,19 +937,19 @@ export function PlayerSpacePage({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="vous@exemple.com"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="login-password" className="block text-xs font-medium text-[#c4c4d4]">
+                  <label htmlFor="login-password" className="block text-xs font-medium text-neutral-300">
                     Mot de passe
                   </label>
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="text-xs font-medium text-[#2dd4bf] hover:text-[#5eead4] cursor-pointer"
+                    className="text-xs font-medium text-[#d97706] hover:text-[#b45309] cursor-pointer"
                   >
                     Mot de passe oublié ?
                   </button>
@@ -667,14 +961,14 @@ export function PlayerSpacePage({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Votre mot de passe"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full rounded-lg bg-[#2dd4bf] py-2.5 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
               >
                 {authLoading ? 'Connexion...' : 'Se connecter'}
               </button>
@@ -685,7 +979,7 @@ export function PlayerSpacePage({
           {authMode === 'register' && (
             <form onSubmit={handleRegister} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="reg-pseudo" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="reg-pseudo" className="block text-xs font-medium text-neutral-300">
                   Pseudo RP / Joueur
                 </label>
                 <input
@@ -697,12 +991,12 @@ export function PlayerSpacePage({
                   value={pseudo}
                   onChange={(e) => setPseudo(e.target.value)}
                   placeholder="Ex: Kaelen Vance"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="reg-email" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="reg-email" className="block text-xs font-medium text-neutral-300">
                   Adresse e-mail
                 </label>
                 <input
@@ -712,12 +1006,12 @@ export function PlayerSpacePage({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="vous@exemple.com"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="reg-password" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="reg-password" className="block text-xs font-medium text-neutral-300">
                   Mot de passe (minimum 6 caractères)
                 </label>
                 <input
@@ -728,14 +1022,14 @@ export function PlayerSpacePage({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Choisissez un mot de passe sécurisé"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full rounded-lg bg-[#2dd4bf] py-2.5 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
               >
                 {authLoading ? 'Envoi du code...' : 'Créer mon compte'}
               </button>
@@ -745,13 +1039,28 @@ export function PlayerSpacePage({
           {/* Mode: 6-digit Verification */}
           {authMode === 'verify' && (
             <form onSubmit={handleVerifyCode} className="space-y-5">
-              <div className="flex items-center gap-3 text-xs text-[#9898a8]">
-                <MailCheck className="w-4 h-4 text-[#2dd4bf] shrink-0" />
+              <div className="flex items-center gap-3 text-xs text-[#a1a1aa]">
+                <MailCheck className="w-4 h-4 text-[#d97706] shrink-0" />
                 <span>Code à 6 chiffres valable 20 minutes</span>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="verify-code" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="verify-email" className="block text-xs font-medium text-neutral-300">
+                  Adresse e-mail du compte
+                </label>
+                <input
+                  id="verify-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="vous@exemple.com"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="verify-code" className="block text-xs font-medium text-neutral-300">
                   Code de vérification
                 </label>
                 <input
@@ -764,23 +1073,23 @@ export function PlayerSpacePage({
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
-                  className="w-full rounded-lg border border-white/15 bg-[#0f0f14] px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.35em] text-[#2dd4bf] tabular-nums placeholder:text-[#3b3b4d] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.35em] text-[#d97706] tabular-nums placeholder:text-neutral-700 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={authLoading || code.length !== 6}
-                className="w-full rounded-lg bg-[#2dd4bf] py-2.5 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] disabled:opacity-50 transition-colors cursor-pointer"
+                disabled={authLoading || code.length !== 6 || !email.trim()}
+                className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
               >
                 {authLoading ? 'Vérification...' : 'Valider le compte'}
               </button>
 
-              <div className="flex items-center justify-between pt-2 border-t border-white/8 text-xs">
+              <div className="flex items-center justify-between pt-2 border-t border-[#1f1f26] text-xs">
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="inline-flex items-center gap-1 text-[#9898a8] hover:text-[#f4f4f7] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Retour
@@ -788,10 +1097,10 @@ export function PlayerSpacePage({
                 <button
                   type="button"
                   onClick={handleResendCode}
-                  disabled={resendLoading}
-                  className="font-semibold text-[#2dd4bf] hover:text-[#5eead4] disabled:opacity-50 cursor-pointer"
+                  disabled={resendLoading || !email.trim()}
+                  className="font-semibold text-[#d97706] hover:text-[#b45309] disabled:opacity-50 cursor-pointer"
                 >
-                  {resendLoading ? 'Envoi...' : 'Renvoyer le code'}
+                  {resendLoading ? 'Envoi...' : 'Renvoyer un nouveau code'}
                 </button>
               </div>
             </form>
@@ -801,7 +1110,7 @@ export function PlayerSpacePage({
           {authMode === 'forgot' && (
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="forgot-email" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="forgot-email" className="block text-xs font-medium text-neutral-300">
                   Adresse e-mail du compte
                 </label>
                 <input
@@ -811,14 +1120,14 @@ export function PlayerSpacePage({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="vous@exemple.com"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] placeholder:text-[#5c5c70] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full rounded-lg bg-[#2dd4bf] py-2.5 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
               >
                 {authLoading ? 'Envoi en cours...' : 'Envoyer le code de récupération'}
               </button>
@@ -826,7 +1135,7 @@ export function PlayerSpacePage({
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="inline-flex items-center gap-1 text-xs text-[#9898a8] hover:text-[#f4f4f7] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-[#a1a1aa] hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Retour à la connexion
@@ -837,13 +1146,13 @@ export function PlayerSpacePage({
           {/* Mode: Reset Password */}
           {authMode === 'reset' && (
             <form onSubmit={handleResetPassword} className="space-y-4">
-              <div className="flex items-center gap-2 text-xs text-[#9898a8]">
-                <KeyRound className="w-4 h-4 text-[#2dd4bf] shrink-0" />
+              <div className="flex items-center gap-2 text-xs text-[#a1a1aa]">
+                <KeyRound className="w-4 h-4 text-[#d97706] shrink-0" />
                 <span>Code à 6 chiffres valable 20 minutes</span>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="reset-code" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="reset-code" className="block text-xs font-medium text-neutral-300">
                   Code à 6 chiffres
                 </label>
                 <input
@@ -856,12 +1165,12 @@ export function PlayerSpacePage({
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
-                  className="w-full rounded-lg border border-white/15 bg-[#0f0f14] px-4 py-2.5 text-center font-mono text-xl font-bold tracking-[0.3em] text-[#2dd4bf] tabular-nums focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-4 py-2.5 text-center font-mono text-xl font-bold tracking-[0.3em] text-[#d97706] tabular-nums focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="reset-pw" className="block text-xs font-medium text-[#c4c4d4]">
+                <label htmlFor="reset-pw" className="block text-xs font-medium text-neutral-300">
                   Nouveau mot de passe
                 </label>
                 <input
@@ -872,14 +1181,14 @@ export function PlayerSpacePage({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 6 caractères"
-                  className="w-full rounded-lg border border-white/12 bg-[#0f0f14] px-3.5 py-2.5 text-sm text-[#f4f4f7] focus:border-[#2dd4bf] focus:outline-none"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading || code.length !== 6}
-                className="w-full rounded-lg bg-[#2dd4bf] py-2.5 text-sm font-semibold text-[#081111] hover:bg-[#5eead4] disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
               >
                 {authLoading ? 'Mise à jour...' : 'Réinitialiser le mot de passe'}
               </button>
@@ -887,7 +1196,7 @@ export function PlayerSpacePage({
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="inline-flex items-center gap-1 text-xs text-[#9898a8] hover:text-[#f4f4f7] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-[#a1a1aa] hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Annuler

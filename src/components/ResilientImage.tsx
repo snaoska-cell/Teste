@@ -19,11 +19,11 @@ export function ResilientImage({
   if (hasError) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#16161e] via-[#12161e] to-[#0f0f14] text-[#9898a8] border border-white/8 ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#121216] via-[#0c0c0f] to-[#050507] text-[#a1a1aa] border border-[#1f1f26] ${className}`}
         role="img"
         aria-label={alt}
       >
-        <ImageOff className="w-6 h-6 text-[#2dd4bf]/60 mb-2" />
+        <ImageOff className="w-6 h-6 text-[#d97706]/60 mb-2" />
         <span className="text-xs font-medium tracking-wide">{fallbackLabel}</span>
       </div>
     );
