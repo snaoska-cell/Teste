@@ -1,0 +1,6 @@
+{
+  "name": "Aetheria RP",
+  "description": "Portail officiel du serveur Aetheria RP : présentation du serveur, offres de recrutement, espace joueur avec vérification e-mail, contact et administration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
