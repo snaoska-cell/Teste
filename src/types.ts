@@ -1,4 +1,4 @@
-export type PageRoute = '/' | '/offres' | '/contact' | '/espace-joueur' | '/admin';
+export type PageRoute = '/' | '/equipe' | '/offres' | '/contact' | '/espace-joueur' | '/admin';
 
 export interface UserProfile {
   id: number;

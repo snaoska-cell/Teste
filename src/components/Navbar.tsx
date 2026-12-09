@@ -14,9 +14,9 @@ export function Navbar({ currentRoute, onNavigate, user, onLogout }: NavbarProps
 
   const navItems: { label: string; route: PageRoute; discreet?: boolean }[] = [
     { label: 'Accueil', route: '/' },
+    { label: 'Équipe', route: '/equipe' },
     { label: 'Offres', route: '/offres' },
     { label: 'Contact', route: '/contact' },
-    { label: 'Espace Joueur', route: '/espace-joueur' },
     { label: 'Admin', route: '/admin', discreet: true },
   ];
 
@@ -98,7 +98,7 @@ export function Navbar({ currentRoute, onNavigate, user, onLogout }: NavbarProps
               onClick={() => handleLinkClick('/espace-joueur')}
               className="rounded-lg bg-[#2dd4bf] px-4 py-2 text-xs font-semibold text-[#081111] hover:bg-[#5eead4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Connexion
+              Espace Joueur
             </button>
           )}
         </div>
@@ -168,7 +168,7 @@ export function Navbar({ currentRoute, onNavigate, user, onLogout }: NavbarProps
                 onClick={() => handleLinkClick('/espace-joueur')}
                 className="w-full rounded-lg bg-[#2dd4bf] px-4 py-2.5 text-sm font-semibold text-[#081111] cursor-pointer"
               >
-                Connexion
+                Espace Joueur
               </button>
             )}
           </div>

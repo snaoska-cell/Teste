@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { HomePage } from './pages/HomePage';
+import { TeamPage } from './pages/TeamPage';
 import { OffersPage } from './pages/OffersPage';
 import { ContactPage } from './pages/ContactPage';
 import { PlayerSpacePage } from './pages/PlayerSpacePage';
@@ -8,6 +9,7 @@ import { AdminPage } from './pages/AdminPage';
 import type { AdminProfile, PageRoute, UserProfile } from './types';
 
 function normalizePath(pathname: string): PageRoute {
+  if (pathname === '/equipe') return '/equipe';
   if (pathname === '/offres') return '/offres';
   if (pathname === '/contact') return '/contact';
   if (pathname === '/espace-joueur') return '/espace-joueur';
@@ -77,6 +79,7 @@ export default function App() {
 
       <main className="flex-1">
         {route === '/' && <HomePage onNavigate={navigate} user={user} />}
+        {route === '/equipe' && <TeamPage onNavigate={navigate} />}
         {route === '/offres' && (
           <OffersPage
             user={user}
@@ -125,6 +128,16 @@ export default function App() {
               className="hover:text-[#f4f4f7] transition-colors"
             >
               Accueil
+            </a>
+            <a
+              href="/equipe"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/equipe');
+              }}
+              className="hover:text-[#f4f4f7] transition-colors"
+            >
+              Équipe
             </a>
             <a
               href="/offres"
