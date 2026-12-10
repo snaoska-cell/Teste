@@ -12,14 +12,14 @@ export function ResilientImage({
   src,
   alt,
   className = '',
-  fallbackLabel = 'Aetheria RP',
+  fallbackLabel = 'Nocturna Roleplay',
 }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);
 
   if (hasError) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#121216] via-[#0c0c0f] to-[#050507] text-[#a1a1aa] border border-[#1f1f26] ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#0c0c0f] text-[#a1a1aa] border border-[#1f1f26] ${className}`}
         role="img"
         aria-label={alt}
       >

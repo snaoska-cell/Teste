@@ -1,26 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Briefcase,
   CheckCircle2,
   Clock,
-  Inbox,
+  Lock,
   LogOut,
-  Mail,
   MessageSquare,
+  Plus,
   RefreshCw,
   Save,
   Search,
   Send,
   Shield,
+  Ticket,
   Trash2,
+  Unlock,
   Users,
   X,
   XCircle,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
+import { TicketStatusBadge } from '../components/PlayerTicketsPanel';
 import {
+  computePartScore,
   computeTotalScore,
   createEmptyScores,
+  PART_A_CRITERIA,
+  PART_B_CRITERIA,
   parseScoresJson,
   SCORE_PASS_THRESHOLD,
   SCORING_CRITERIA,
@@ -31,7 +38,9 @@ import type {
   AdminProfile,
   ApplicationRecord,
   ApplicationStatus,
-  ContactMessage,
+  Offer,
+  TicketRecord,
+  TicketStatus,
 } from '../types';
 
 interface AdminPageProps {
@@ -41,7 +50,7 @@ interface AdminPageProps {
   onAdminLogout: () => void;
 }
 
-type AdminTab = 'applications' | 'contacts';
+type AdminTab = 'applications' | 'offers' | 'tickets';
 
 const DEFAULT_REFUSAL_OPTION = 'Points insuffisants (score inférieur à 70/100)';
 
@@ -99,7 +108,7 @@ function QuestionScoreSelect({
   onChange: (key: ScoringCriterionKey, nextValue: number) => void;
 }) {
   const criterion = SCORING_CRITERIA.find((c) => c.key === criterionKey);
-  const maxPoints = criterion?.maxPoints ?? 15;
+  const maxPoints = criterion?.maxPoints ?? 5;
 
   return (
     <div className="inline-flex items-center gap-2 shrink-0">
@@ -137,7 +146,20 @@ export function AdminPage({
   // Dashboard state
   const [activeTab, setActiveTab] = useState<AdminTab>('applications');
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
-  const [contacts, setContacts] = useState<ContactMessage[]>([]);
+  const [tickets, setTickets] = useState<TicketRecord[]>([]);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [offerDrafts, setOfferDrafts] = useState<
+    Record<string, { title: string; department: string; commitment: string; slots: string }>
+  >({});
+  const [savingOfferId, setSavingOfferId] = useState<string | null>(null);
+  const [togglingAllOffers, setTogglingAllOffers] = useState(false);
+  const [confirmDeleteOfferId, setConfirmDeleteOfferId] = useState<string | null>(null);
+  const [newOfferTitle, setNewOfferTitle] = useState('');
+  const [newOfferDepartment, setNewOfferDepartment] = useState('');
+  const [newOfferCommitment, setNewOfferCommitment] = useState('');
+  const [newOfferSlots, setNewOfferSlots] = useState('2 postes ouverts');
+  const [creatingOffer, setCreatingOffer] = useState(false);
+
   const [loadingData, setLoadingData] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -164,11 +186,14 @@ export function AdminPage({
   const [appealReplyInput, setAppealReplyInput] = useState('');
   const [processingAppeal, setProcessingAppeal] = useState(false);
 
-  const [contactFilter, setContactFilter] = useState<'Tous' | 'Nouveau' | 'Répondu'>('Tous');
-  const [selectedContact, setSelectedContact] = useState<ContactMessage | null>(null);
+  const [ticketFilter, setTicketFilter] = useState<'Tous' | TicketStatus>('Tous');
+  const [ticketSearch, setTicketSearch] = useState('');
+  const [selectedTicket, setSelectedTicket] = useState<TicketRecord | null>(null);
+  const [loadingTicketDetail, setLoadingTicketDetail] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
-  const [confirmDeleteContactId, setConfirmDeleteContactId] = useState<number | null>(null);
+  const [updatingTicketStatus, setUpdatingTicketStatus] = useState(false);
+  const [confirmDeleteTicketId, setConfirmDeleteTicketId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!selectedApp) {
@@ -182,6 +207,8 @@ export function AdminPage({
   }, [selectedApp?.id, selectedApp?.scores_json]);
 
   const liveTotalScore = useMemo(() => computeTotalScore(draftScores), [draftScores]);
+  const livePartAScore = useMemo(() => computePartScore(draftScores, 'A'), [draftScores]);
+  const livePartBScore = useMemo(() => computePartScore(draftScores, 'B'), [draftScores]);
   const meetsThreshold = liveTotalScore >= SCORE_PASS_THRESHOLD;
 
   const handleScoreChange = (key: ScoringCriterionKey, nextValue: number) => {
@@ -192,24 +219,50 @@ export function AdminPage({
     setScoresDirty(true);
   };
 
+  const syncOfferDrafts = useCallback((nextOffers: Offer[]) => {
+    setOfferDrafts(
+      Object.fromEntries(
+        nextOffers.map((o) => [
+          o.id,
+          {
+            title: o.title,
+            department: o.department,
+            commitment: o.commitment,
+            slots: o.slots,
+          },
+        ])
+      )
+    );
+  }, []);
+
   const loadAllData = useCallback(async () => {
     if (!adminToken) return;
     setLoadingData(true);
     setActionError(null);
     try {
-      const [appsRes, contactsRes] = await Promise.all([
+      const [appsRes, ticketsRes, offersRes] = await Promise.all([
         apiFetch<{ applications: ApplicationRecord[] }>('/api/applications', {
           token: adminToken,
         }),
-        apiFetch<{ contacts: ContactMessage[] }>('/api/contact-messages', {
+        apiFetch<{ tickets: TicketRecord[] }>('/api/admin/tickets', {
+          token: adminToken,
+        }),
+        apiFetch<{ offers: Offer[] }>('/api/admin/offers', {
           token: adminToken,
         }),
       ]);
       setApplications(appsRes.applications);
-      setContacts(contactsRes.contacts);
+      setTickets(ticketsRes.tickets);
+      setOffers(offersRes.offers);
+      syncOfferDrafts(offersRes.offers);
       setSelectedApp((prev) =>
         prev ? appsRes.applications.find((a) => a.id === prev.id) ?? null : null
       );
+      setSelectedTicket((prev) => {
+        if (!prev) return null;
+        const matched = ticketsRes.tickets.find((t) => t.id === prev.id);
+        return matched ? { ...prev, ...matched } : null;
+      });
     } catch (err) {
       setActionError(
         err instanceof ApiError ? err.message : 'Erreur de chargement des données admin.'
@@ -217,7 +270,7 @@ export function AdminPage({
     } finally {
       setLoadingData(false);
     }
-  }, [adminToken]);
+  }, [adminToken, syncOfferDrafts]);
 
   useEffect(() => {
     if (admin && adminToken) {
@@ -421,23 +474,46 @@ export function AdminPage({
     }
   };
 
-  const handleSendContactReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adminToken || !selectedContact) return;
+  const handleSelectTicket = async (ticket: TicketRecord) => {
+    if (!adminToken) return;
+    setSelectedTicket(ticket);
+    setReplyText('');
+    setConfirmDeleteTicketId(null);
+    setLoadingTicketDetail(true);
+    try {
+      const res = await apiFetch<{ ticket: TicketRecord }>(`/api/admin/tickets/${ticket.id}`, {
+        token: adminToken,
+      });
+      setSelectedTicket(res.ticket);
+      setTickets((prev) => prev.map((t) => (t.id === res.ticket.id ? res.ticket : t)));
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Impossible de charger le ticket.');
+    } finally {
+      setLoadingTicketDetail(false);
+    }
+  };
+
+  const handleSendTicketReply = async (closeAfter = false) => {
+    if (!adminToken || !selectedTicket) return;
+    const trimmed = replyText.trim();
+    if (trimmed.length < 2) {
+      setActionError('Veuillez saisir une réponse (au moins 2 caractères).');
+      return;
+    }
     setActionError(null);
     setActionSuccess(null);
     setSendingReply(true);
     try {
-      const res = await apiFetch<{ contact: ContactMessage; message: string }>(
-        `/api/contact-messages/${selectedContact.id}/reply`,
+      const res = await apiFetch<{ ticket: TicketRecord; message: string }>(
+        `/api/admin/tickets/${selectedTicket.id}/reply`,
         {
           method: 'POST',
           token: adminToken,
-          body: { replyMessage: replyText.trim() },
+          body: { message: trimmed, closeAfter },
         }
       );
-      setContacts((prev) => prev.map((c) => (c.id === selectedContact.id ? res.contact : c)));
-      setSelectedContact(res.contact);
+      setTickets((prev) => prev.map((t) => (t.id === selectedTicket.id ? res.ticket : t)));
+      setSelectedTicket(res.ticket);
       setReplyText('');
       setActionSuccess(res.message);
     } catch (err) {
@@ -447,21 +523,198 @@ export function AdminPage({
     }
   };
 
-  const handleDeleteContact = async (contactId: number) => {
+  const handleChangeTicketStatus = async (ticketId: number, status: TicketStatus) => {
+    if (!adminToken) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setUpdatingTicketStatus(true);
+    try {
+      const res = await apiFetch<{ ticket: TicketRecord; message: string }>(
+        `/api/admin/tickets/${ticketId}/status`,
+        {
+          method: 'PATCH',
+          token: adminToken,
+          body: { status },
+        }
+      );
+      setTickets((prev) => prev.map((t) => (t.id === ticketId ? res.ticket : t)));
+      if (selectedTicket?.id === ticketId) setSelectedTicket(res.ticket);
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : 'Erreur lors du changement de statut.'
+      );
+    } finally {
+      setUpdatingTicketStatus(false);
+    }
+  };
+
+  const handleDeleteTicket = async (ticketId: number) => {
     if (!adminToken) return;
     setActionError(null);
     setActionSuccess(null);
     try {
-      await apiFetch<{ message: string }>(`/api/contact-messages/${contactId}`, {
+      await apiFetch<{ message: string }>(`/api/admin/tickets/${ticketId}`, {
         method: 'DELETE',
         token: adminToken,
       });
-      setContacts((prev) => prev.filter((c) => c.id !== contactId));
-      if (selectedContact?.id === contactId) setSelectedContact(null);
-      setConfirmDeleteContactId(null);
-      setActionSuccess(`Message #${contactId} supprimé.`);
+      setTickets((prev) => prev.filter((t) => t.id !== ticketId));
+      if (selectedTicket?.id === ticketId) setSelectedTicket(null);
+      setConfirmDeleteTicketId(null);
+      setActionSuccess(`Ticket #${ticketId} supprimé.`);
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Erreur lors de la suppression.');
+    }
+  };
+
+  const handleToggleOfferOpen = async (offer: Offer) => {
+    if (!adminToken) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setSavingOfferId(offer.id);
+    try {
+      const res = await apiFetch<{ message: string; offers: Offer[] }>(
+        `/api/admin/offers/${offer.id}`,
+        {
+          method: 'PATCH',
+          token: adminToken,
+          body: { is_open: !offer.is_open },
+        }
+      );
+      setOffers(res.offers);
+      syncOfferDrafts(res.offers);
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Erreur lors du changement de statut.');
+    } finally {
+      setSavingOfferId(null);
+    }
+  };
+
+  const handleToggleAllOffers = async (isOpen: boolean) => {
+    if (!adminToken) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setTogglingAllOffers(true);
+    try {
+      const res = await apiFetch<{ message: string; offers: Offer[] }>(
+        '/api/admin/offers/toggle-all',
+        {
+          method: 'POST',
+          token: adminToken,
+          body: { is_open: isOpen },
+        }
+      );
+      setOffers(res.offers);
+      syncOfferDrafts(res.offers);
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : 'Erreur lors de la mise à jour globale.'
+      );
+    } finally {
+      setTogglingAllOffers(false);
+    }
+  };
+
+  const handleOfferDraftChange = (
+    offerId: string,
+    field: 'title' | 'department' | 'commitment' | 'slots',
+    value: string
+  ) => {
+    setOfferDrafts((prev) => ({
+      ...prev,
+      [offerId]: {
+        ...(prev[offerId] || { title: '', department: '', commitment: '', slots: '' }),
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleSaveOffer = async (offerId: string) => {
+    if (!adminToken) return;
+    const draft = offerDrafts[offerId];
+    if (!draft) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setSavingOfferId(offerId);
+    try {
+      const res = await apiFetch<{ message: string; offers: Offer[] }>(
+        `/api/admin/offers/${offerId}`,
+        {
+          method: 'PATCH',
+          token: adminToken,
+          body: {
+            title: draft.title.trim(),
+            department: draft.department.trim(),
+            commitment: draft.commitment.trim(),
+            slots: draft.slots.trim(),
+          },
+        }
+      );
+      setOffers(res.offers);
+      syncOfferDrafts(res.offers);
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Erreur lors de la mise à jour du poste.');
+    } finally {
+      setSavingOfferId(null);
+    }
+  };
+
+  const handleDeleteOffer = async (offerId: string) => {
+    if (!adminToken) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setSavingOfferId(offerId);
+    try {
+      const res = await apiFetch<{ message: string; offers: Offer[] }>(
+        `/api/admin/offers/${offerId}`,
+        {
+          method: 'DELETE',
+          token: adminToken,
+        }
+      );
+      setOffers(res.offers);
+      syncOfferDrafts(res.offers);
+      setConfirmDeleteOfferId(null);
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Erreur lors de la suppression.');
+    } finally {
+      setSavingOfferId(null);
+    }
+  };
+
+  const handleCreateOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setCreatingOffer(true);
+    try {
+      const res = await apiFetch<{ message: string; offers: Offer[] }>('/api/admin/offers', {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title: newOfferTitle.trim(),
+          department: newOfferDepartment.trim(),
+          commitment: newOfferCommitment.trim(),
+          slots: newOfferSlots.trim(),
+          is_open: true,
+        },
+      });
+      setOffers(res.offers);
+      syncOfferDrafts(res.offers);
+      setNewOfferTitle('');
+      setNewOfferDepartment('');
+      setNewOfferCommitment('');
+      setNewOfferSlots('2 postes ouverts');
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Erreur lors de la création du poste.');
+    } finally {
+      setCreatingOffer(false);
     }
   };
 
@@ -479,15 +732,26 @@ export function AdminPage({
     });
   }, [applications, appStatusFilter, appSearch]);
 
-  const filteredContacts = useMemo(() => {
-    return contacts.filter((c) => {
-      if (contactFilter === 'Tous') return true;
-      return c.status === contactFilter;
+  const filteredTickets = useMemo(() => {
+    const q = ticketSearch.trim().toLowerCase();
+    return tickets.filter((t) => {
+      if (ticketFilter !== 'Tous' && t.status !== ticketFilter) return false;
+      if (!q) return true;
+      return (
+        t.pseudo.toLowerCase().includes(q) ||
+        t.email.toLowerCase().includes(q) ||
+        t.subject.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        String(t.id).includes(q)
+      );
     });
-  }, [contacts, contactFilter]);
+  }, [tickets, ticketFilter, ticketSearch]);
 
   const pendingAppsCount = applications.filter((a) => a.status === 'En attente').length;
-  const unreadContactsCount = contacts.filter((c) => c.status === 'Nouveau').length;
+  const openTicketsCount = tickets.filter(
+    (t) => t.status === 'Ouvert' || t.status === 'En cours'
+  ).length;
+  const openOffersCount = offers.filter((o) => o.is_open).length;
 
   // --- Admin Login Screen ---
   if (!admin || !adminToken) {
@@ -499,7 +763,7 @@ export function AdminPage({
               <Shield className="w-5 h-5" />
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-              Administration Aetheria RP
+              Administration Nocturna Roleplay
             </h1>
             <p className="text-sm text-[#a1a1aa]">
               Accès réservé à l’équipe d’administration pour la gestion des candidatures et des
@@ -525,7 +789,7 @@ export function AdminPage({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@aetheria-rp.fr"
+                  placeholder="admin@nocturna-rp.fr"
                   className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                 />
               </div>
@@ -569,7 +833,7 @@ export function AdminPage({
             Tableau de bord Administration
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-            Gestion Aetheria RP
+            Gestion Nocturna Roleplay
           </h1>
           <p className="text-xs text-[#a1a1aa]">Connecté : {admin.email}</p>
         </div>
@@ -609,9 +873,9 @@ export function AdminPage({
           </div>
         </div>
         <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] px-5 py-4">
-          <div className="text-xs text-[#a1a1aa]">Messages non répondus</div>
+          <div className="text-xs text-[#a1a1aa]">Tickets en attente</div>
           <div className="mt-1 font-mono text-2xl font-bold text-[#d97706] tabular-nums">
-            {unreadContactsCount}
+            {openTicketsCount}
           </div>
         </div>
       </div>
@@ -629,31 +893,71 @@ export function AdminPage({
       )}
 
       {/* Section Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#1f1f26] pb-4">
-        <button
-          type="button"
-          onClick={() => setActiveTab('applications')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-            activeTab === 'applications'
-              ? 'bg-amber-600 text-[#050507]'
-              : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
-          }`}
-        >
-          <Users className="w-3.5 h-3.5" />
-          Candidatures ({applications.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('contacts')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-            activeTab === 'contacts'
-              ? 'bg-amber-600 text-[#050507]'
-              : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
-          }`}
-        >
-          <Inbox className="w-3.5 h-3.5" />
-          Messages de contact ({contacts.length})
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f1f26] pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('applications')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'applications'
+                ? 'bg-amber-600 text-[#050507]'
+                : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            Candidatures ({applications.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('offers')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'offers'
+                ? 'bg-amber-600 text-[#050507]'
+                : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            Gérer candidatures &amp; postes ({openOffersCount}/{offers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('tickets')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'tickets'
+                ? 'bg-amber-600 text-[#050507]'
+                : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+            }`}
+          >
+            <Ticket className="w-3.5 h-3.5" />
+            Tickets Support ({tickets.length})
+          </button>
+        </div>
+
+        {offers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {openOffersCount > 0 ? (
+              <button
+                type="button"
+                disabled={togglingAllOffers}
+                onClick={() => handleToggleAllOffers(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Fermer toutes les candidatures
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={togglingAllOffers}
+                onClick={() => handleToggleAllOffers(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                Ouvrir toutes les candidatures
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* TAB 1: APPLICATIONS */}
@@ -817,6 +1121,15 @@ export function AdminPage({
                       </span>
                     </div>
                   </div>
+                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white">Disponibilités</span>
+                      <span className="text-[11px] text-neutral-500">Informatif (0 pt)</span>
+                    </div>
+                    <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed">
+                      {selectedApp.availability || 'Non précisées'}
+                    </p>
+                  </div>
                   <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">Expérience Staff</span>
@@ -833,13 +1146,16 @@ export function AdminPage({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                        Barème équitable (6 questions = 100 pts)
+                        Barème équilibré (20 questions × 5 pts = 100 pts)
                       </p>
-                      <div className="mt-1 flex items-baseline gap-2">
+                      <div className="mt-1 flex flex-wrap items-baseline gap-2">
                         <span className="font-mono text-2xl font-bold text-white tabular-nums">
                           {liveTotalScore}
                         </span>
                         <span className="font-mono text-sm text-[#a1a1aa] tabular-nums">/ 100</span>
+                        <span className="text-[11px] text-[#a1a1aa] tabular-nums">
+                          (Partie A : {livePartAScore}/50 · Partie B : {livePartBScore}/50)
+                        </span>
                         {selectedApp.total_score !== null &&
                           selectedApp.total_score !== undefined &&
                           !scoresDirty && (
@@ -897,110 +1213,130 @@ export function AdminPage({
                   </div>
                 </div>
 
-                {/* Section 2: 6 Questions notées (/100) */}
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-white">
-                    Questions ouvertes & Mises en situation (100 points)
-                  </p>
+                {/* Section 2: 20 Questions notées (/100) */}
+                {(() => {
+                  const has20Questions = SCORING_CRITERIA.some((c) =>
+                    Boolean(selectedApp[c.key])
+                  );
+                  return (
+                    <div className="space-y-5">
+                      {!has20Questions && (
+                        <div className="rounded-xl border border-amber-700/35 bg-amber-600/10 p-3 text-xs text-amber-200">
+                          Candidature issue de l’ancien format : ses réponses d’origine sont affichées
+                          ci-dessous, avec la grille de notation actuelle à 20 critères (/100).
+                          <div className="mt-2 space-y-1.5 text-[11px] text-[#a1a1aa]">
+                            {selectedApp.why_aetheria && (
+                              <p>
+                                <strong className="text-white">Pourquoi Nocturna :</strong>{' '}
+                                {selectedApp.why_aetheria}
+                              </p>
+                            )}
+                            {selectedApp.motivation && (
+                              <p>
+                                <strong className="text-white">Motivation :</strong>{' '}
+                                {selectedApp.motivation}
+                              </p>
+                            )}
+                            {selectedApp.conflict_situation && (
+                              <p>
+                                <strong className="text-white">Situation 1 :</strong>{' '}
+                                {selectedApp.conflict_situation}
+                              </p>
+                            )}
+                            {selectedApp.impartiality_situation && (
+                              <p>
+                                <strong className="text-white">Situation 2 :</strong>{' '}
+                                {selectedApp.impartiality_situation}
+                              </p>
+                            )}
+                            {selectedApp.urgency_situation && (
+                              <p>
+                                <strong className="text-white">Situation 3 :</strong>{' '}
+                                {selectedApp.urgency_situation}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
-                  {/* 1. Disponibilités (0 à 15) */}
-                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-white">
-                        1. Disponibilités & Investissement
-                      </span>
-                      <QuestionScoreSelect
-                        criterionKey="availability"
-                        value={draftScores.availability}
-                        onChange={handleScoreChange}
-                      />
-                    </div>
-                    <p className="text-[#a1a1aa]">{selectedApp.availability || 'Non précisées'}</p>
-                  </div>
+                      {/* Partie A */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">
+                            Partie A — 10 Questions de Motivation & Personnalité
+                          </p>
+                          <span className="font-mono text-xs font-semibold text-[#d97706] tabular-nums">
+                            {livePartAScore} / 50
+                          </span>
+                        </div>
 
-                  {/* 2. Pourquoi Aetheria RP (0 à 15) */}
-                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-white">
-                        2. Pourquoi Aetheria RP ?
-                      </span>
-                      <QuestionScoreSelect
-                        criterionKey="why_aetheria"
-                        value={draftScores.why_aetheria}
-                        onChange={handleScoreChange}
-                      />
-                    </div>
-                    <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed">
-                      {selectedApp.why_aetheria || 'Non renseignée'}
-                    </p>
-                  </div>
+                        {PART_A_CRITERIA.map((criterion) => (
+                          <div
+                            key={criterion.key}
+                            className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-white block">
+                                  {criterion.number}. {criterion.shortTitle}
+                                </span>
+                                <span className="text-[11px] text-neutral-500 block">
+                                  {criterion.question}
+                                </span>
+                              </div>
+                              <QuestionScoreSelect
+                                criterionKey={criterion.key}
+                                value={draftScores[criterion.key]}
+                                onChange={handleScoreChange}
+                              />
+                            </div>
+                            <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed pt-1">
+                              {selectedApp[criterion.key] || 'Non renseignée'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
 
-                  {/* 3. Motivation générale (0 à 20) */}
-                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-white">3. Motivation générale</span>
-                      <QuestionScoreSelect
-                        criterionKey="motivation"
-                        value={draftScores.motivation}
-                        onChange={handleScoreChange}
-                      />
-                    </div>
-                    <p className="text-neutral-300 whitespace-pre-line leading-relaxed">
-                      {selectedApp.motivation}
-                    </p>
-                  </div>
+                      {/* Partie B */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">
+                            Partie B — 10 Mises en situation concrètes
+                          </p>
+                          <span className="font-mono text-xs font-semibold text-[#d97706] tabular-nums">
+                            {livePartBScore} / 50
+                          </span>
+                        </div>
 
-                  {/* 4. Mise en situation 1 — Conflit joueurs (0 à 15) */}
-                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-white">
-                        4. Mise en situation 1 (Conflit joueurs)
-                      </span>
-                      <QuestionScoreSelect
-                        criterionKey="conflict_situation"
-                        value={draftScores.conflict_situation}
-                        onChange={handleScoreChange}
-                      />
+                        {PART_B_CRITERIA.map((criterion) => (
+                          <div
+                            key={criterion.key}
+                            className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-white block">
+                                  {criterion.number}. {criterion.shortTitle}
+                                </span>
+                                <span className="text-[11px] text-neutral-500 block">
+                                  {criterion.question}
+                                </span>
+                              </div>
+                              <QuestionScoreSelect
+                                criterionKey={criterion.key}
+                                value={draftScores[criterion.key]}
+                                onChange={handleScoreChange}
+                              />
+                            </div>
+                            <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed pt-1">
+                              {selectedApp[criterion.key] || 'Non renseignée'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed">
-                      {selectedApp.conflict_situation || 'Non renseignée'}
-                    </p>
-                  </div>
-
-                  {/* 5. Mise en situation 2 — Impartialité (0 à 15) */}
-                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-white">
-                        5. Mise en situation 2 (Impartialité)
-                      </span>
-                      <QuestionScoreSelect
-                        criterionKey="impartiality_situation"
-                        value={draftScores.impartiality_situation}
-                        onChange={handleScoreChange}
-                      />
-                    </div>
-                    <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed">
-                      {selectedApp.impartiality_situation || 'Non renseignée'}
-                    </p>
-                  </div>
-
-                  {/* 6. Mise en situation 3 — Gestion de l'urgence (0 à 20) */}
-                  <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-white">
-                        6. Mise en situation 3 (Gestion de l’urgence)
-                      </span>
-                      <QuestionScoreSelect
-                        criterionKey="urgency_situation"
-                        value={draftScores.urgency_situation}
-                        onChange={handleScoreChange}
-                      />
-                    </div>
-                    <p className="text-[#a1a1aa] whitespace-pre-line leading-relaxed">
-                      {selectedApp.urgency_situation || 'Non renseignée'}
-                    </p>
-                  </div>
-                </div>
+                  );
+                })()}
 
                 {/* Decision & Strict Threshold Lock */}
                 <div className="pt-4 border-t border-[#1f1f26] space-y-3">
@@ -1201,7 +1537,7 @@ export function AdminPage({
             ) : (
               <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-8 text-center text-sm text-[#a1a1aa]">
                 Sélectionnez une candidature dans la liste pour consulter le dossier complet, noter
-                les 6 questions sur 100 et valider la décision.
+                les 20 questions sur 100 et valider la décision.
               </div>
             )}
           </div>
@@ -1247,9 +1583,9 @@ export function AdminPage({
 
             <form onSubmit={handleConfirmRefusal} className="space-y-4">
               <p className="text-xs text-[#a1a1aa]">
-                Ce motif complet sera enregistré pour cette candidature, envoyé par e-mail à{' '}
-                <span className="text-white">{refusalTargetApp.email}</span> et affiché avec le score
-                final dans son Espace Joueur.
+                Ce motif complet sera enregistré pour cette candidature et affiché avec le score
+                final dans l’Espace Joueur de{' '}
+                <span className="text-white">{refusalTargetApp.pseudo}</span>.
               </p>
 
               <div className="space-y-2">
@@ -1296,7 +1632,7 @@ export function AdminPage({
                   maxLength={850}
                   value={refusalDetailsInput}
                   onChange={(e) => setRefusalDetailsInput(e.target.value)}
-                  placeholder="Ex : Les réponses aux mises en situation 1 et 3 manquent de précision sur la gestion des tickets simultanés..."
+                  placeholder="Ex : Les réponses aux mises en situation 14 et 17 manquent de précision sur la procédure d'intervention..."
                   className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-rose-500 focus:outline-none"
                 />
               </div>
@@ -1323,7 +1659,7 @@ export function AdminPage({
                   disabled={updatingStatus}
                   className="rounded-xl bg-rose-700 hover:bg-rose-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  {updatingStatus ? 'Enregistrement...' : 'Confirmer le refus et notifier'}
+                  {updatingStatus ? 'Enregistrement...' : 'Confirmer le refus'}
                 </button>
               </div>
             </form>
@@ -1331,71 +1667,344 @@ export function AdminPage({
         </div>
       )}
 
-      {/* TAB 2: CONTACT MESSAGES */}
-      {activeTab === 'contacts' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Contact List */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="flex items-center gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-1 self-start w-fit">
-              {(['Tous', 'Nouveau', 'Répondu'] as const).map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setContactFilter(status)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    contactFilter === status
-                      ? 'bg-amber-600 text-[#050507]'
-                      : 'text-[#a1a1aa] hover:text-white'
-                  }`}
+      {/* TAB 2: OFFERS / RECRUITMENT MANAGEMENT */}
+      {activeTab === 'offers' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="font-display text-lg font-bold text-white">
+                Contrôle des candidatures et des postes
+              </h2>
+              <p className="text-xs text-[#a1a1aa]">
+                {openOffersCount} poste{openOffersCount > 1 ? 's' : ''} ouvert
+                {openOffersCount > 1 ? 's' : ''} sur {offers.length}. Fermez une candidature ou
+                modifiez les horaires minimums requis en temps réel.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={togglingAllOffers || openOffersCount === offers.length}
+                onClick={() => handleToggleAllOffers(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-45 transition-colors cursor-pointer"
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                Tout ouvrir
+              </button>
+              <button
+                type="button"
+                disabled={togglingAllOffers || openOffersCount === 0}
+                onClick={() => handleToggleAllOffers(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-45 transition-colors cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Tout fermer
+              </button>
+            </div>
+          </div>
+
+          {/* List of Existing Recruitment Positions */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {offers.map((offer) => {
+              const draft = offerDrafts[offer.id] || {
+                title: offer.title,
+                department: offer.department,
+                commitment: offer.commitment,
+                slots: offer.slots,
+              };
+              const isBusy = savingOfferId === offer.id;
+
+              return (
+                <div
+                  key={offer.id}
+                  className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-5 space-y-4"
                 >
-                  {status}
-                </button>
-              ))}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#1f1f26]">
+                    <div className="space-y-1 min-w-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                          offer.is_open
+                            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
+                            : 'border-rose-500/35 bg-rose-500/10 text-rose-400'
+                        }`}
+                      >
+                        {offer.is_open ? 'Recrutement ouvert' : 'Recrutement fermé'}
+                      </span>
+                      <h3 className="font-display text-lg font-bold text-white truncate">
+                        {offer.title}
+                      </h3>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleOfferOpen(offer)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                        offer.is_open
+                          ? 'border border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+                          : 'border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                      }`}
+                    >
+                      {offer.is_open ? (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          Fermer candidature
+                        </>
+                      ) : (
+                        <>
+                          <Unlock className="w-3.5 h-3.5" />
+                          Ouvrir candidature
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                        Nom du poste
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.title}
+                        onChange={(e) => handleOfferDraftChange(offer.id, 'title', e.target.value)}
+                        className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                        Pôle / Département
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.department}
+                        onChange={(e) =>
+                          handleOfferDraftChange(offer.id, 'department', e.target.value)
+                        }
+                        className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                        Disponibilités (optionnel)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.commitment}
+                        onChange={(e) =>
+                          handleOfferDraftChange(offer.id, 'commitment', e.target.value)
+                        }
+                        placeholder="Optionnel (ex : Flexible)"
+                        className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                        Places disponibles
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.slots}
+                        onChange={(e) => handleOfferDraftChange(offer.id, 'slots', e.target.value)}
+                        placeholder="2 postes ouverts"
+                        className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-between gap-3">
+                    {confirmDeleteOfferId === offer.id ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-rose-300">Supprimer ce poste ?</span>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDeleteOffer(offer.id)}
+                          className="rounded-lg bg-rose-700 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          Oui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteOfferId(null)}
+                          className="rounded-lg border border-zinc-800 bg-[#121216] px-2.5 py-1 text-xs text-[#e4e4e7] cursor-pointer"
+                        >
+                          Non
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteOfferId(offer.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-rose-300 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Supprimer
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleSaveOffer(offer.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {isBusy ? 'Enregistrement...' : 'Enregistrer'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Create New Position Card */}
+          <form
+            onSubmit={handleCreateOffer}
+            className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center gap-2 pb-3 border-b border-[#1f1f26]">
+              <Plus className="w-4 h-4 text-[#d97706]" />
+              <h3 className="font-display text-base font-bold text-white">
+                Ajouter un nouveau poste de recrutement
+              </h3>
             </div>
 
-            {filteredContacts.length === 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                  Nom du poste *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newOfferTitle}
+                  onChange={(e) => setNewOfferTitle(e.target.value)}
+                  placeholder="Ex : Modérateur"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                  Pôle / Département *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newOfferDepartment}
+                  onChange={(e) => setNewOfferDepartment(e.target.value)}
+                  placeholder="Ex : Modération"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                  Disponibilités (optionnel)
+                </label>
+                <input
+                  type="text"
+                  value={newOfferCommitment}
+                  onChange={(e) => setNewOfferCommitment(e.target.value)}
+                  placeholder="Optionnel (ex : Flexible)"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                  Places disponibles *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newOfferSlots}
+                  onChange={(e) => setNewOfferSlots(e.target.value)}
+                  placeholder="2 postes ouverts"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={creatingOffer}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {creatingOffer ? 'Ajout en cours...' : 'Ajouter le poste'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* TAB 3: SUPPORT TICKETS */}
+      {activeTab === 'tickets' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Ticket List */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-1 w-fit">
+                {(['Tous', 'Ouvert', 'En cours', 'Répondu', 'Fermé'] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setTicketFilter(status)}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ticketFilter === status
+                        ? 'bg-amber-600 text-[#050507]'
+                        : 'text-[#a1a1aa] hover:text-white'
+                    }`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={ticketSearch}
+                  onChange={(e) => setTicketSearch(e.target.value)}
+                  placeholder="Rechercher par #ID, pseudo, sujet..."
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] pl-8 pr-3 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {filteredTickets.length === 0 ? (
               <div className="rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-8 text-center text-sm text-[#a1a1aa]">
-                Aucun message de contact pour ce filtre.
+                Aucun ticket pour ce filtre.
               </div>
             ) : (
               <div className="overflow-hidden rounded-xl border border-[#1f1f26] bg-[#0c0c0f] divide-y divide-[#1f1f26]">
-                {filteredContacts.map((msg) => {
-                  const isSelected = selectedContact?.id === msg.id;
+                {filteredTickets.map((ticket) => {
+                  const isSelected = selectedTicket?.id === ticket.id;
                   return (
                     <div
-                      key={msg.id}
-                      onClick={() => {
-                        setSelectedContact(msg);
-                        setReplyText('');
-                        setConfirmDeleteContactId(null);
-                      }}
+                      key={ticket.id}
+                      onClick={() => handleSelectTicket(ticket)}
                       className={`p-4 cursor-pointer transition-colors space-y-1.5 ${
                         isSelected ? 'bg-amber-600/10' : 'hover:bg-white/[0.02]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#d97706]">{msg.category}</span>
-                        {msg.status === 'Répondu' ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Répondu
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#d97706]">
-                            <Clock className="w-3.5 h-3.5" />
-                            Nouveau
-                          </span>
-                        )}
+                        <span className="text-xs font-medium text-[#d97706] truncate">
+                          <span className="font-mono tabular-nums mr-1.5">#{ticket.id}</span>
+                          {ticket.category}
+                        </span>
+                        <TicketStatusBadge status={ticket.status} />
                       </div>
                       <h3 className="text-sm font-semibold text-white truncate">
-                        {msg.subject}
+                        {ticket.subject}
                       </h3>
                       <div className="flex items-center justify-between text-xs text-[#a1a1aa]">
                         <span className="truncate">
-                          {msg.name} · {msg.email}
+                          {ticket.pseudo} · {ticket.messages_count ?? 1} msg
                         </span>
                         <span className="tabular-nums shrink-0 ml-2">
-                          {formatDate(msg.created_at)}
+                          {formatDate(ticket.updated_at)}
                         </span>
                       </div>
                     </div>
@@ -1405,94 +2014,127 @@ export function AdminPage({
             )}
           </div>
 
-          {/* Right: Message Reader & SMTP Email Reply */}
-          <div className="lg:col-span-6">
-            {selectedContact ? (
+          {/* Right: Ticket Thread & Admin Reply */}
+          <div className="lg:col-span-7">
+            {loadingTicketDetail && !selectedTicket ? (
+              <div className="h-72 rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] animate-pulse" />
+            ) : selectedTicket ? (
               <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 space-y-5">
-                <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#1f1f26]">
-                  <div className="space-y-1">
+                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#1f1f26]">
+                  <div className="space-y-1 min-w-0">
                     <p className="text-xs font-medium text-[#d97706]">
-                      {selectedContact.category} · Message #{selectedContact.id}
+                      Ticket #{selectedTicket.id} · {selectedTicket.category}
                     </p>
-                    <h2 className="font-display text-xl font-bold text-white">
-                      {selectedContact.subject}
+                    <h2 className="font-display text-xl font-bold text-white break-words">
+                      {selectedTicket.subject}
                     </h2>
                     <p className="text-xs text-[#a1a1aa]">
-                      De <span className="text-white">{selectedContact.name}</span> (
-                      {selectedContact.email})
+                      Joueur : <span className="text-white">{selectedTicket.pseudo}</span> (
+                      {selectedTicket.email})
                     </p>
                   </div>
-                  {selectedContact.status === 'Répondu' ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 shrink-0">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Répondu
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#d97706] shrink-0">
-                      <Clock className="w-3.5 h-3.5" />
-                      Nouveau
-                    </span>
-                  )}
-                </div>
 
-                <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-4 text-sm text-neutral-300 whitespace-pre-line leading-relaxed">
-                  {selectedContact.message}
-                </div>
-
-                {selectedContact.admin_reply && (
-                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs text-emerald-400 font-semibold">
-                      <span>Réponse envoyée par e-mail</span>
-                      {selectedContact.replied_at && (
-                        <span className="tabular-nums font-normal">
-                          {formatDate(selectedContact.replied_at)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-neutral-300 whitespace-pre-line">
-                      {selectedContact.admin_reply}
-                    </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <TicketStatusBadge status={selectedTicket.status} />
                   </div>
-                )}
+                </div>
 
-                <form
-                  onSubmit={handleSendContactReply}
-                  className="pt-4 border-t border-[#1f1f26] space-y-3"
-                >
+                {/* Quick Status Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5">
+                  <span className="text-xs font-medium text-[#a1a1aa]">Statut du ticket :</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['Ouvert', 'En cours', 'Répondu', 'Fermé'] as TicketStatus[]).map(
+                      (statusOpt) => (
+                        <button
+                          key={statusOpt}
+                          type="button"
+                          disabled={updatingTicketStatus}
+                          onClick={() => handleChangeTicketStatus(selectedTicket.id, statusOpt)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
+                            selectedTicket.status === statusOpt
+                              ? 'border-amber-700 bg-amber-600/15 text-[#d97706]'
+                              : 'border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+                          }`}
+                        >
+                          {statusOpt}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+
+                {/* Conversation Thread */}
+                <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                  {(selectedTicket.messages ?? []).map((msg) => {
+                    const isAdmin = msg.sender_role === 'admin';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`rounded-xl border p-4 space-y-1.5 ${
+                          isAdmin
+                            ? 'border-amber-700/40 bg-amber-600/5'
+                            : 'border-[#1f1f26] bg-[#050507]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-semibold ${
+                              isAdmin ? 'text-[#d97706]' : 'text-white'
+                            }`}
+                          >
+                            {isAdmin && <Shield className="w-3.5 h-3.5" />}
+                            {msg.sender_name}
+                            {isAdmin && (
+                              <span className="rounded bg-amber-600/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#d97706]">
+                                Staff
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[11px] text-neutral-500 tabular-nums">
+                            {formatDate(msg.created_at)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-neutral-200 whitespace-pre-line leading-relaxed break-words">
+                          {msg.message}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Admin Reply Form */}
+                <div className="pt-4 border-t border-[#1f1f26] space-y-3">
                   <label
-                    htmlFor="admin-reply-input"
+                    htmlFor="admin-ticket-reply-input"
                     className="flex items-center gap-2 text-xs font-semibold text-white"
                   >
-                    <Mail className="w-3.5 h-3.5 text-[#d97706]" />
-                    {selectedContact.status === 'Répondu'
-                      ? 'Envoyer une nouvelle réponse par e-mail'
-                      : 'Répondre directement par e-mail (SMTP Gmail)'}
+                    <MessageSquare className="w-3.5 h-3.5 text-[#d97706]" />
+                    Répondre dans le ticket (visible dans l’Espace Joueur)
                   </label>
                   <textarea
-                    id="admin-reply-input"
+                    id="admin-ticket-reply-input"
                     rows={4}
-                    required
-                    minLength={5}
+                    maxLength={5000}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    placeholder={`Rédigez votre réponse à ${selectedContact.name}...`}
+                    placeholder={`Rédigez votre réponse pour ${selectedTicket.pseudo}...`}
                     className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                   />
 
-                  <div className="flex items-center justify-between gap-3">
-                    {confirmDeleteContactId === selectedContact.id ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    {confirmDeleteTicketId === selectedTicket.id ? (
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-rose-300">Supprimer ?</span>
                         <button
                           type="button"
-                          onClick={() => handleDeleteContact(selectedContact.id)}
+                          onClick={() => handleDeleteTicket(selectedTicket.id)}
                           className="rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                         >
                           Oui
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteContactId(null)}
+                          onClick={() => setConfirmDeleteTicketId(null)}
                           className="rounded-xl border border-zinc-800 bg-[#121216] px-2.5 py-1.5 text-xs text-[#e4e4e7] cursor-pointer"
                         >
                           Non
@@ -1501,7 +2143,7 @@ export function AdminPage({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteContactId(selectedContact.id)}
+                        onClick={() => setConfirmDeleteTicketId(selectedTicket.id)}
                         className="inline-flex items-center gap-1 text-xs text-rose-400 hover:text-rose-300 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1509,21 +2151,33 @@ export function AdminPage({
                       </button>
                     )}
 
-                    <button
-                      type="submit"
-                      disabled={sendingReply}
-                      className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      {sendingReply ? 'Envoi SMTP...' : 'Envoyer la réponse'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={sendingReply || replyText.trim().length < 2}
+                        onClick={() => handleSendTicketReply(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#121216] px-3.5 py-2 text-xs font-semibold text-[#e4e4e7] hover:border-zinc-700 hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        Répondre &amp; clôturer
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sendingReply || replyText.trim().length < 2}
+                        onClick={() => handleSendTicketReply(false)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        {sendingReply ? 'Envoi...' : 'Envoyer la réponse'}
+                      </button>
+                    </div>
                   </div>
-                </form>
+                </div>
               </div>
             ) : (
               <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-8 text-center text-sm text-[#a1a1aa]">
-                Sélectionnez un message pour lire son contenu complet et répondre directement par
-                e-mail.
+                Sélectionnez un ticket dans la liste pour lire la discussion, répondre au joueur ou
+                changer son statut.
               </div>
             )}
           </div>

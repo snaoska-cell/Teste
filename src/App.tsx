@@ -4,7 +4,7 @@ import { HomePage } from './pages/HomePage';
 import { TeamPage } from './pages/TeamPage';
 import { RulesPage } from './pages/RulesPage';
 import { OffersPage } from './pages/OffersPage';
-import { ContactPage } from './pages/ContactPage';
+import { TicketsPage } from './pages/TicketsPage';
 import { PlayerSpacePage } from './pages/PlayerSpacePage';
 import { AdminPage } from './pages/AdminPage';
 import { apiFetch } from './lib/api';
@@ -17,7 +17,7 @@ function normalizePath(pathname: string): PageRoute {
   if (pathname === '/equipe') return '/equipe';
   if (pathname === '/reglement') return '/reglement';
   if (pathname === '/nous-rejoindre' || pathname === '/offres') return '/nous-rejoindre';
-  if (pathname === '/contact') return '/contact';
+  if (pathname === '/contact' || pathname === '/nous-contacter' || pathname === '/tickets') return '/contact';
   if (pathname === '/espace-joueur') return '/espace-joueur';
   if (pathname === '/admin') return '/admin';
   return '/';
@@ -30,6 +30,7 @@ export default function App() {
   const [userToken, setUserToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [pendingOfferId, setPendingOfferId] = useState<string | null>(null);
+  const [pendingTicketAuth, setPendingTicketAuth] = useState(false);
 
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [admin, setAdmin] = useState<AdminProfile | null>(null);
@@ -60,6 +61,7 @@ export default function App() {
     setUserToken(null);
     setUser(null);
     setPendingOfferId(null);
+    setPendingTicketAuth(false);
     if (tokenToRevoke) {
       apiFetch('/api/logout', { method: 'POST', token: tokenToRevoke }).catch(() => {});
     }
@@ -104,12 +106,23 @@ export default function App() {
             onNavigate={navigate}
           />
         )}
-        {route === '/contact' && <ContactPage user={user} />}
+        {route === '/contact' && (
+          <TicketsPage
+            user={user}
+            onRequireAuthForTickets={() => {
+              setPendingOfferId(null);
+              setPendingTicketAuth(true);
+            }}
+            onNavigate={navigate}
+          />
+        )}
         {route === '/espace-joueur' && (
           <PlayerSpacePage
             user={user}
             token={userToken}
             pendingOfferId={pendingOfferId}
+            pendingTicketAuth={pendingTicketAuth}
+            onClearPendingTicketAuth={() => setPendingTicketAuth(false)}
             onAuthSuccess={handlePlayerAuthSuccess}
             onUserUpdated={(updated) => setUser(updated)}
             onNavigate={navigate}
@@ -128,7 +141,7 @@ export default function App() {
       <footer className="border-t border-[#1f1f26] bg-[#050507]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-[#a1a1aa] text-center md:text-left">
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
-            <span className="font-display font-semibold text-white">Aetheria RP</span>
+            <span className="font-display font-semibold text-white">Nocturna Roleplay</span>
             <span aria-hidden="true">·</span>
             <span>© {new Date().getFullYear()} Tous droits réservés</span>
           </div>
@@ -182,7 +195,7 @@ export default function App() {
               }}
               className="hover:text-[#d97706] transition-colors"
             >
-              Contact
+              Nous contacter
             </a>
             <a
               href="/espace-joueur"
@@ -211,7 +224,7 @@ export default function App() {
               href={DISCORD_URL}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Rejoindre le serveur Discord d'Aetheria RP"
+              aria-label="Rejoindre le serveur Discord de Nocturna Roleplay"
               title="Rejoindre notre Discord"
               className="inline-flex items-center justify-center rounded-xl border border-zinc-800 bg-[#121216] p-2.5 text-[#a1a1aa] hover:border-amber-700/60 hover:bg-amber-600/10 hover:text-[#d97706] transition-colors duration-200"
             >

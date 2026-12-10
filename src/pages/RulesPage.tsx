@@ -69,15 +69,18 @@ export function RulesPage() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
-              La Bible RP · Aetheria RP
+              La Bible RP · Nocturna Roleplay
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+            <h1
+              className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white"
+              style={{ textWrap: 'balance' }}
+            >
               Règlement officiel du serveur
             </h1>
             <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
               Prenez connaissance de l’ensemble des règles de jeu de rôle, procédures et sanctions
-              applicables sur Aetheria RP. Sélectionnez une catégorie ou cliquez sur une règle pour
-              afficher ses détails.
+              applicables sur Nocturna Roleplay. Sélectionnez une catégorie ou cliquez sur une règle
+              pour afficher ses détails.
             </p>
           </div>
 
@@ -85,14 +88,14 @@ export function RulesPage() {
             <button
               type="button"
               onClick={expandAllVisible}
-              className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2 text-xs font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-4 py-2 text-xs font-medium text-[#e4e4e7] hover:border-amber-700/45 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               Tout déplier
             </button>
             <button
               type="button"
               onClick={collapseAllVisible}
-              className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2 text-xs font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-4 py-2 text-xs font-medium text-[#e4e4e7] hover:border-amber-700/45 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               Tout replier
             </button>
@@ -109,7 +112,7 @@ export function RulesPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Rechercher dans toutes les sections (ex : FearRP, Metagaming, LSPD, PIT)..."
               aria-label="Rechercher dans le règlement"
-              className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] pl-10 pr-10 py-3 text-sm text-white placeholder:text-neutral-500 focus:border-amber-600 focus:outline-none"
+              className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] pl-10 pr-10 py-3 text-sm text-white placeholder:text-neutral-500 focus:border-amber-600 focus:outline-none transition-colors"
             />
             {searchQuery && (
               <button
@@ -130,11 +133,11 @@ export function RulesPage() {
           </div>
         </div>
 
-        {/* Horizontal Exclusive Tabs Bar (Single Line + Horizontal Scroll) */}
+        {/* Horizontal Exclusive Tabs Bar */}
         <nav
           aria-label="Catégories du règlement"
           role="tablist"
-          className="flex flex-nowrap items-center gap-2.5 overflow-x-auto pb-2"
+          className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1"
         >
           {RULE_CATEGORIES.map((cat) => {
             const isActive = !normalizedQuery && activeCategoryId === cat.id;
@@ -145,10 +148,10 @@ export function RulesPage() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleSelectCategory(cat.id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold border transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold border transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'border-amber-700 bg-amber-600 text-[#050507]'
-                    : 'border-[#1f1f26] bg-[#0c0c0f] text-[#a1a1aa] hover:border-zinc-700 hover:text-white'
+                    ? 'border-amber-500/80 bg-amber-600 text-[#050507] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                    : 'border-[#1f1f26] bg-[#0c0c0f] text-[#a1a1aa] hover:border-amber-700/40 hover:text-white'
                 }`}
               >
                 <span className="font-mono tabular-nums opacity-80">{cat.index}.</span>
@@ -159,10 +162,10 @@ export function RulesPage() {
         </nav>
       </div>
 
-      {/* Exclusive Active Section (or Cross-Section Search Results) */}
+      {/* Active Section */}
       <div className="space-y-12">
         {displayedCategories.length === 0 ? (
-          <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-12 text-center space-y-4">
+          <div className="surface-panel rounded-2xl p-12 text-center space-y-4">
             <p className="text-base font-semibold text-white">
               Aucune règle ne correspond à « {searchQuery} ».
             </p>
@@ -172,7 +175,7 @@ export function RulesPage() {
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] transition-colors cursor-pointer"
+              className="rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-semibold text-[#050507] transition-colors cursor-pointer"
             >
               Réinitialiser le filtre
             </button>
@@ -198,13 +201,10 @@ export function RulesPage() {
                   return (
                     <div
                       key={rule.id}
-                      className={`rounded-xl border transition-colors ${
-                        isOpen
-                          ? 'border-amber-700/45 bg-[#0c0c0f]'
-                          : 'border-[#1f1f26] bg-[#0c0c0f] hover:border-zinc-700'
+                      className={`surface-panel rounded-xl transition-colors duration-150 ${
+                        isOpen ? 'border-amber-700/50' : 'hover:border-amber-700/35'
                       }`}
                     >
-                      {/* Accordion Trigger Button */}
                       <button
                         type="button"
                         onClick={() => toggleRule(rule.id)}
@@ -233,7 +233,6 @@ export function RulesPage() {
                         />
                       </button>
 
-                      {/* Smooth Expandable Details — Clean 2-Block Structure */}
                       <div
                         id={`rule-panel-${rule.id}`}
                         className={`grid transition-all duration-200 ease-out ${
@@ -241,16 +240,14 @@ export function RulesPage() {
                         }`}
                       >
                         <div className="overflow-hidden">
-                          <div className="border-t border-[#1f1f26] px-5 py-5 space-y-4 bg-[#08080b] rounded-b-xl">
-                            {/* 1. Explication de la règle */}
+                          <div className="border-t border-[#1f1f26] px-5 py-5 space-y-4 bg-[#07070a] rounded-b-xl">
                             <p className="text-sm text-neutral-300 leading-relaxed">
                               {rule.details}
                             </p>
 
-                            {/* 2. Encart rouge indiquant la Sanction prévue */}
                             <div
                               role="note"
-                              className="rounded-xl border border-red-900/60 bg-red-950/35 px-4 py-3.5 text-red-300 flex items-start gap-3"
+                              className="rounded-xl border border-red-900/55 bg-red-950/30 px-4 py-3.5 text-red-300 flex items-start gap-3"
                             >
                               <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                               <div className="text-xs sm:text-sm font-medium leading-relaxed">

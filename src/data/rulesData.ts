@@ -22,7 +22,7 @@ export const RULE_CATEGORIES: RuleCategory[] = [
     id: 'bases-rp',
     index: '01',
     title: 'Bases du RP',
-    subtitle: 'Lexique fondamental et principes d’immersion indispensables sur Aetheria RP.',
+    subtitle: 'Lexique fondamental et principes d’immersion indispensables sur Nocturna Roleplay.',
     rules: [
       {
         id: 'metagaming',
@@ -121,7 +121,7 @@ export const RULE_CATEGORIES: RuleCategory[] = [
         title: 'Respect, Comportement & Propos interdits',
         shortDesc: 'Tolérance zéro envers la toxicité, le harcèlement et les propos discriminatoires.',
         details:
-          'Aetheria RP est un espace de jeu convivial. Les insultes gratuites hors RP, le harcèlement ciblé, les propos racistes, homophobes, sexistes ou antisémites — même sous couvert d’un personnage — sont strictement bannis en jeu comme sur Discord.',
+          'Nocturna Roleplay est un espace de jeu convivial. Les insultes gratuites hors RP, le harcèlement ciblé, les propos racistes, homophobes, sexistes ou antisémites — même sous couvert d’un personnage — sont strictement bannis en jeu comme sur Discord.',
         allowedExample:
           'Une rivalité verbale crédible entre deux factions sans attaques personnelles envers le joueur derrière l’écran.',
         forbiddenExample:
@@ -193,7 +193,7 @@ export const RULE_CATEGORIES: RuleCategory[] = [
         title: 'Forces de l’ordre (LSPD) & Proportionnalité',
         shortDesc: 'Respect des procédures légales, droits Miranda et usage gradué de la force.',
         details:
-          'Les agents doivent incarner des policiers professionnels. La lecture des droits, l’identification des suspects, la proportionnalité de la riposte et le respect du code pénal d’Aetheria sont obligatoires lors de chaque interpellation.',
+          'Les agents doivent incarner des policiers professionnels. La lecture des droits, l’identification des suspects, la proportionnalité de la riposte et le respect du code pénal de Nocturna Roleplay sont obligatoires lors de chaque interpellation.',
         allowedExample:
           'Privilégier le dialogue, l’usage du taser ou le barrage routier avant d’ouvrir le feu sur un suspect non armé.',
         forbiddenExample:

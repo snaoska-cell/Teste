@@ -9,23 +9,28 @@ import {
   MessageSquare,
   RefreshCw,
   Settings,
+  Ticket,
   X,
   XCircle,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
+import { PlayerTicketsPanel } from '../components/PlayerTicketsPanel';
+import { PART_A_CRITERIA, PART_B_CRITERIA, SCORING_CRITERIA } from '../lib/scoring';
 import type { ApplicationRecord, ApplicationStatus, PageRoute, UserProfile } from '../types';
 
 interface PlayerSpacePageProps {
   user: UserProfile | null;
   token: string | null;
   pendingOfferId: string | null;
+  pendingTicketAuth: boolean;
+  onClearPendingTicketAuth: () => void;
   onAuthSuccess: (token: string, user: UserProfile) => void;
   onUserUpdated: (user: UserProfile) => void;
   onNavigate: (route: PageRoute) => void;
 }
 
 type AuthMode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
-type AccountTab = 'applications' | 'settings';
+type AccountTab = 'applications' | 'tickets' | 'settings';
 
 function StatusIndicator({ status }: { status: ApplicationStatus }) {
   if (status === 'Acceptée') {
@@ -66,6 +71,8 @@ export function PlayerSpacePage({
   user,
   token,
   pendingOfferId,
+  pendingTicketAuth,
+  onClearPendingTicketAuth,
   onAuthSuccess,
   onUserUpdated,
   onNavigate,
@@ -129,6 +136,13 @@ export function PlayerSpacePage({
   }, [token]);
 
   useEffect(() => {
+    if (user && token && pendingTicketAuth) {
+      setActiveTab('tickets');
+      onClearPendingTicketAuth();
+    }
+  }, [user, token, pendingTicketAuth, onClearPendingTicketAuth]);
+
+  useEffect(() => {
     if (user && token && activeTab === 'applications') {
       loadApplications();
     }
@@ -154,6 +168,9 @@ export function PlayerSpacePage({
       onAuthSuccess(res.token, res.user);
       if (pendingOfferId) {
         onNavigate('/nous-rejoindre');
+      } else if (pendingTicketAuth) {
+        onClearPendingTicketAuth();
+        setActiveTab('tickets');
       }
     } catch (err) {
       if (
@@ -210,6 +227,9 @@ export function PlayerSpacePage({
       onAuthSuccess(res.token, res.user);
       if (pendingOfferId) {
         onNavigate('/nous-rejoindre');
+      } else if (pendingTicketAuth) {
+        onClearPendingTicketAuth();
+        setActiveTab('tickets');
       }
     } catch (err) {
       setAuthError(err instanceof ApiError ? err.message : 'Code invalide.');
@@ -357,7 +377,7 @@ export function PlayerSpacePage({
             <p className="text-sm text-[#a1a1aa] break-all">{user.email}</p>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-1 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] p-1 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setActiveTab('applications')}
@@ -369,6 +389,18 @@ export function PlayerSpacePage({
             >
               <FileText className="w-3.5 h-3.5" />
               Mes candidatures
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('tickets')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'tickets'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Ticket className="w-3.5 h-3.5" />
+              Mes tickets
             </button>
             <button
               type="button"
@@ -429,7 +461,7 @@ export function PlayerSpacePage({
                   Vous n’avez pas encore déposé de candidature.
                 </p>
                 <p className="text-sm text-[#a1a1aa] max-w-md mx-auto">
-                  Consultez nos postes ouverts et rejoignez l’équipe d’Aetheria RP.
+                  Consultez nos postes ouverts et rejoignez l’équipe de Nocturna Roleplay.
                 </p>
                 <button
                   type="button"
@@ -503,86 +535,128 @@ export function PlayerSpacePage({
                         </div>
                       )}
 
-                      {isExpanded && (
-                        <div className="border-t border-[#1f1f26] bg-[#08080b] px-5 py-4 space-y-3 text-sm">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#a1a1aa]">
-                            <div>
-                              <span className="font-semibold text-white">Microphone : </span>
-                              {app.has_microphone || 'Non précisé'}
+                      {isExpanded && (() => {
+                        const has20Questions = SCORING_CRITERIA.some((c) => Boolean(app[c.key]));
+                        return (
+                          <div className="border-t border-[#1f1f26] bg-[#08080b] px-5 py-4 space-y-4 text-sm">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#a1a1aa]">
+                              <div>
+                                <span className="font-semibold text-white">Microphone : </span>
+                                {app.has_microphone || 'Non précisé'}
+                              </div>
+                              <div>
+                                <span className="font-semibold text-white">Déjà été staff : </span>
+                                {app.was_staff_before || 'Non précisé'}
+                              </div>
+                              <div>
+                                <span className="font-semibold text-white">Disponibilités : </span>
+                                {app.availability || 'Non précisées'}
+                              </div>
+                              <div>
+                                <span className="font-semibold text-white">Âge : </span>
+                                <span className="tabular-nums">{app.age ?? 'Non précisé'}</span>
+                              </div>
                             </div>
-                            <div>
-                              <span className="font-semibold text-white">Déjà été staff : </span>
-                              {app.was_staff_before || 'Non précisé'}
-                            </div>
-                            <div>
-                              <span className="font-semibold text-white">Disponibilités : </span>
-                              {app.availability || 'Non précisées'}
-                            </div>
-                            <div>
-                              <span className="font-semibold text-white">Âge : </span>
-                              <span className="tabular-nums">{app.age ?? 'Non précisé'}</span>
-                            </div>
+                            {app.experience && (
+                              <div>
+                                <p className="text-xs font-semibold text-white mb-1">
+                                  Expérience staff (informatif)
+                                </p>
+                                <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                  {app.experience}
+                                </p>
+                              </div>
+                            )}
+
+                            {has20Questions ? (
+                              <div className="space-y-4 pt-2 border-t border-[#1f1f26]/70">
+                                <div className="space-y-3">
+                                  <p className="text-xs font-semibold uppercase tracking-wider text-[#d97706]">
+                                    Partie A — Motivation & Personnalité
+                                  </p>
+                                  {PART_A_CRITERIA.map((criterion) => (
+                                    <div key={criterion.key}>
+                                      <p className="text-xs font-semibold text-white mb-1">
+                                        {criterion.number}. {criterion.shortTitle}
+                                      </p>
+                                      <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                        {app[criterion.key] || 'Non renseignée'}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="space-y-3 pt-2 border-t border-[#1f1f26]/70">
+                                  <p className="text-xs font-semibold uppercase tracking-wider text-[#d97706]">
+                                    Partie B — Mises en situation concrètes
+                                  </p>
+                                  {PART_B_CRITERIA.map((criterion) => (
+                                    <div key={criterion.key}>
+                                      <p className="text-xs font-semibold text-white mb-1">
+                                        {criterion.number}. {criterion.shortTitle}
+                                      </p>
+                                      <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                        {app[criterion.key] || 'Non renseignée'}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                {app.why_aetheria && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-white mb-1">
+                                      Pourquoi Nocturna Roleplay ?
+                                    </p>
+                                    <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                      {app.why_aetheria}
+                                    </p>
+                                  </div>
+                                )}
+                                <div>
+                                  <p className="text-xs font-semibold text-white mb-1">
+                                    Motivation générale
+                                  </p>
+                                  <p className="text-xs sm:text-sm text-neutral-300 whitespace-pre-line">
+                                    {app.motivation}
+                                  </p>
+                                </div>
+                                {app.conflict_situation && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-white mb-1">
+                                      Mise en situation 1 (Conflit joueurs)
+                                    </p>
+                                    <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                      {app.conflict_situation}
+                                    </p>
+                                  </div>
+                                )}
+                                {app.impartiality_situation && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-white mb-1">
+                                      Mise en situation 2 (Impartialité)
+                                    </p>
+                                    <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                      {app.impartiality_situation}
+                                    </p>
+                                  </div>
+                                )}
+                                {app.urgency_situation && (
+                                  <div>
+                                    <p className="text-xs font-semibold text-white mb-1">
+                                      Mise en situation 3 (Gestion de l’urgence)
+                                    </p>
+                                    <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
+                                      {app.urgency_situation}
+                                    </p>
+                                  </div>
+                                )}
+                              </>
+                            )}
                           </div>
-                          {app.experience && (
-                            <div>
-                              <p className="text-xs font-semibold text-white mb-1">
-                                Expérience staff (informatif)
-                              </p>
-                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
-                                {app.experience}
-                              </p>
-                            </div>
-                          )}
-                          {app.why_aetheria && (
-                            <div>
-                              <p className="text-xs font-semibold text-white mb-1">
-                                Pourquoi Aetheria RP ?
-                              </p>
-                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
-                                {app.why_aetheria}
-                              </p>
-                            </div>
-                          )}
-                          <div>
-                            <p className="text-xs font-semibold text-white mb-1">
-                              Motivation générale
-                            </p>
-                            <p className="text-xs sm:text-sm text-neutral-300 whitespace-pre-line">
-                              {app.motivation}
-                            </p>
-                          </div>
-                          {app.conflict_situation && (
-                            <div>
-                              <p className="text-xs font-semibold text-white mb-1">
-                                Mise en situation 1 (Conflit joueurs)
-                              </p>
-                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
-                                {app.conflict_situation}
-                              </p>
-                            </div>
-                          )}
-                          {app.impartiality_situation && (
-                            <div>
-                              <p className="text-xs font-semibold text-white mb-1">
-                                Mise en situation 2 (Impartialité)
-                              </p>
-                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
-                                {app.impartiality_situation}
-                              </p>
-                            </div>
-                          )}
-                          {app.urgency_situation && (
-                            <div>
-                              <p className="text-xs font-semibold text-white mb-1">
-                                Mise en situation 3 (Gestion de l’urgence)
-                              </p>
-                              <p className="text-xs sm:text-sm text-[#a1a1aa] whitespace-pre-line">
-                                {app.urgency_situation}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       {app.status === 'Refusée' &&
                         (!app.appeal_status || app.appeal_status === 'none') && (
@@ -658,7 +732,10 @@ export function PlayerSpacePage({
           </div>
         )}
 
-        {/* Tab 2: Paramètres */}
+        {/* Tab 2: Mes tickets */}
+        {activeTab === 'tickets' && <PlayerTicketsPanel token={token} />}
+
+        {/* Tab 3: Paramètres */}
         {activeTab === 'settings' && (
           <div className="min-w-0 max-w-xl rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 sm:p-8 space-y-6">
             <div>
@@ -798,8 +875,8 @@ export function PlayerSpacePage({
               <form onSubmit={handleSubmitAppeal} className="space-y-4">
                 <p className="text-xs text-[#a1a1aa] leading-relaxed">
                   Expliquez calmement et précisément pourquoi vous souhaitez que l’équipe réexamine
-                  votre candidature. Votre message sera transmis au staff et une réponse vous sera
-                  envoyée par e-mail et affichée ici.
+                  votre candidature. Votre message sera transmis au staff et la réponse sera
+                  affichée directement ici dans votre Espace Joueur.
                 </p>
 
                 <div className="space-y-1.5">
@@ -872,7 +949,7 @@ export function PlayerSpacePage({
           </h1>
           <p className="text-sm text-[#a1a1aa]">
             {authMode === 'login' &&
-              'Accédez à vos candidatures et gérez vos paramètres Aetheria RP.'}
+              'Accédez à vos candidatures et gérez vos paramètres Nocturna Roleplay.'}
             {authMode === 'register' &&
               'Un code de validation à 6 chiffres (valable 20 min) vous sera envoyé par e-mail.'}
             {authMode === 'verify' &&

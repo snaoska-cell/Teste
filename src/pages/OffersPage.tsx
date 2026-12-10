@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Send } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
+import {
+  PART_A_CRITERIA,
+  PART_B_CRITERIA,
+  SCORING_CRITERIA,
+  type ScoringCriterionKey,
+} from '../lib/scoring';
 import type { Offer, PageRoute, UserProfile } from '../types';
 
 interface OffersPageProps {
@@ -9,6 +15,12 @@ interface OffersPageProps {
   preselectedOfferId: string | null;
   onSelectOfferForAuth: (offerId: string) => void;
   onNavigate: (route: PageRoute) => void;
+}
+
+type QuestionAnswersMap = Record<ScoringCriterionKey, string>;
+
+function createEmptyAnswers(): QuestionAnswersMap {
+  return Object.fromEntries(SCORING_CRITERIA.map((c) => [c.key, ''])) as QuestionAnswersMap;
 }
 
 export function OffersPage({
@@ -23,20 +35,16 @@ export function OffersPage({
   const [offersError, setOffersError] = useState<string | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
 
-  // Application form fields — Profile (non-scored)
+  // 1. Informations de profil (non notées — 0 point)
   const [age, setAge] = useState('');
   const [discord, setDiscord] = useState('');
   const [hasMicrophone, setHasMicrophone] = useState('');
+  const [availability, setAvailability] = useState('');
   const [wasStaffBefore, setWasStaffBefore] = useState('');
   const [experience, setExperience] = useState('');
 
-  // Application form fields — 6 Scored Open & Situational Questions (/100)
-  const [availability, setAvailability] = useState('');
-  const [whyAetheria, setWhyAetheria] = useState('');
-  const [motivation, setMotivation] = useState('');
-  const [conflictSituation, setConflictSituation] = useState('');
-  const [impartialitySituation, setImpartialitySituation] = useState('');
-  const [urgencySituation, setUrgencySituation] = useState('');
+  // 2 & 3. 20 questions notées (0 à 5 points chacune = 100 points)
+  const [answers, setAnswers] = useState<QuestionAnswersMap>(() => createEmptyAnswers());
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -67,6 +75,7 @@ export function OffersPage({
   }, [preselectedOfferId]);
 
   const handleOpenOffer = (offer: Offer) => {
+    if (!offer.is_open) return;
     setSelectedOffer(offer);
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -80,11 +89,22 @@ export function OffersPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleAnswerChange = (key: ScoringCriterionKey, value: string) => {
+    setAnswers((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
+  };
+
   const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedOffer || !token) return;
     setSubmitError(null);
     setSubmitting(true);
+
+    const trimmedAnswers = Object.fromEntries(
+      SCORING_CRITERIA.map((c) => [c.key, answers[c.key].trim()])
+    ) as QuestionAnswersMap;
 
     try {
       const res = await apiFetch<{ message: string }>('/api/applications', {
@@ -95,28 +115,20 @@ export function OffersPage({
           age: age.trim() ? Number(age) : null,
           discord: discord.trim(),
           has_microphone: hasMicrophone,
+          availability: availability.trim(),
           was_staff_before: wasStaffBefore,
           experience: experience.trim(),
-          availability: availability.trim(),
-          why_aetheria: whyAetheria.trim(),
-          motivation: motivation.trim(),
-          conflict_situation: conflictSituation.trim(),
-          impartiality_situation: impartialitySituation.trim(),
-          urgency_situation: urgencySituation.trim(),
+          ...trimmedAnswers,
         },
       });
       setSubmitSuccess(res.message);
       setAge('');
       setDiscord('');
       setHasMicrophone('');
+      setAvailability('');
       setWasStaffBefore('');
       setExperience('');
-      setAvailability('');
-      setWhyAetheria('');
-      setMotivation('');
-      setConflictSituation('');
-      setImpartialitySituation('');
-      setUrgencySituation('');
+      setAnswers(createEmptyAnswers());
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setSubmitError(
@@ -127,31 +139,67 @@ export function OffersPage({
     }
   };
 
-  // --- Inline Application View (Header & Footer remain visible) ---
+  // --- Inline Application View ---
   if (selectedOffer) {
     return (
       <div className="mx-auto max-w-3xl px-4 sm:px-6 py-10 sm:py-14 space-y-6">
         <button
           type="button"
           onClick={handleBackToOffers}
-          className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2 text-xs font-semibold text-[#e4e4e7] hover:border-zinc-700 hover:text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-4 py-2 text-xs font-semibold text-[#e4e4e7] hover:border-amber-700/45 hover:text-white transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Retour aux postes
         </button>
 
-        <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 sm:p-8 space-y-6">
+        <div className="surface-panel rounded-2xl p-6 sm:p-8 space-y-6">
           <div className="pb-5 border-b border-[#1f1f26] space-y-2">
-            <span className="inline-block rounded-md border border-amber-700/35 bg-amber-600/10 px-2.5 py-0.5 text-xs font-medium text-[#d97706]">
-              Recrutement ouvert
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className={selectedOffer.is_open ? 'text-emerald-400' : 'text-rose-400'}>
+                {selectedOffer.is_open ? 'Recrutement ouvert' : 'Recrutement fermé'}
+              </span>
+              <span className="text-[#a1a1aa]" aria-hidden="true">·</span>
+              <span className="text-[#d97706]">{selectedOffer.department}</span>
+              <span className="text-[#a1a1aa]" aria-hidden="true">·</span>
+              <span className="text-[#a1a1aa]">{selectedOffer.slots}</span>
+              {selectedOffer.commitment?.trim() && (
+                <>
+                  <span className="text-[#a1a1aa]" aria-hidden="true">·</span>
+                  <span className="text-neutral-300">{selectedOffer.commitment}</span>
+                </>
+              )}
+            </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
               Candidature — {selectedOffer.title}
             </h1>
-            <p className="text-sm text-[#a1a1aa] leading-relaxed">{selectedOffer.summary}</p>
           </div>
 
-          {!user || !token ? (
+          {!selectedOffer.is_open ? (
+            <div className="py-8 space-y-5 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-400">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-2 max-w-md mx-auto">
+                <h2 className="font-display text-lg font-semibold text-white">
+                  Recrutement actuellement fermé
+                </h2>
+                <p className="text-sm text-[#a1a1aa] leading-relaxed">
+                  Les candidatures pour le poste de{' '}
+                  <strong className="text-white">{selectedOffer.title}</strong> sont fermées par
+                  l’administration pour le moment.
+                </p>
+              </div>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleBackToOffers}
+                  className="rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
+                >
+                  Retour aux postes
+                </button>
+              </div>
+            </div>
+          ) : !user || !token ? (
             <div className="py-8 space-y-5 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-amber-700/35 bg-amber-600/10 text-[#d97706]">
                 <Lock className="w-5 h-5" />
@@ -174,7 +222,7 @@ export function OffersPage({
                     onSelectOfferForAuth(selectedOffer.id);
                     onNavigate('/espace-joueur');
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2.5 text-sm font-semibold text-[#050507] transition-colors duration-200 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2.5 text-sm font-semibold text-[#050507] transition-colors duration-150 cursor-pointer"
                 >
                   Se connecter / S’inscrire
                   <ArrowRight className="w-4 h-4" />
@@ -182,7 +230,7 @@ export function OffersPage({
                 <button
                   type="button"
                   onClick={handleBackToOffers}
-                  className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
+                  className="rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
                 >
                   Retour aux postes
                 </button>
@@ -203,21 +251,21 @@ export function OffersPage({
                 <button
                   type="button"
                   onClick={() => onNavigate('/espace-joueur')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2.5 text-sm font-semibold text-[#050507] transition-colors duration-200 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2.5 text-sm font-semibold text-[#050507] transition-colors duration-150 cursor-pointer"
                 >
                   Suivre mes candidatures
                 </button>
                 <button
                   type="button"
                   onClick={handleBackToOffers}
-                  className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
+                  className="rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
                 >
                   Retour aux postes
                 </button>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmitApplication} className="space-y-6">
+            <form onSubmit={handleSubmitApplication} className="space-y-8">
               {submitError && (
                 <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
                   {submitError}
@@ -231,7 +279,7 @@ export function OffersPage({
                     1. Informations de profil
                   </h2>
                   <span className="text-[11px] text-[#a1a1aa]">
-                    Informatif uniquement (non noté, égalité débutants / anciens staffs)
+                    Informatif uniquement (non noté — 0 point)
                   </span>
                 </div>
 
@@ -341,41 +389,15 @@ export function OffersPage({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="app-experience" className="block text-xs font-medium text-neutral-300">
-                    Expérience Staff (à titre informatif, non noté) *
-                  </label>
-                  <textarea
-                    id="app-experience"
-                    rows={3}
-                    required
-                    minLength={3}
-                    value={experience}
-                    onChange={(e) => setExperience(e.target.value)}
-                    placeholder="Expliquez vos éventuelles expériences passées (serveurs, grade, durée), ou indiquez « Aucune expérience » si vous débutez..."
-                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* 2. Questions ouvertes & Mises en situation (notées sur 100 points) */}
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1f1f26]">
-                  <h2 className="text-sm font-semibold text-white">
-                    2. Questions ouvertes & Mises en situation
-                  </h2>
-                  <span className="text-[11px] font-medium text-[#d97706]">
-                    Évaluées équitablement sur 100 points (seuil : 70/100)
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
                   <label htmlFor="app-availability" className="block text-xs font-medium text-neutral-300">
-                    1. Disponibilités & Investissement (horaires et présence par semaine) *
+                    Disponibilités (horaires et présence par semaine, non noté) *
                   </label>
                   <input
                     id="app-availability"
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={500}
                     value={availability}
                     onChange={(e) => setAvailability(e.target.value)}
                     placeholder="Ex : 12h à 15h par semaine (soirs 19h–23h et week-ends)"
@@ -384,83 +406,98 @@ export function OffersPage({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="app-why-aetheria" className="block text-xs font-medium text-neutral-300">
-                    2. Pourquoi Aetheria RP ? (intérêt et connaissance du serveur) *
+                  <label htmlFor="app-experience" className="block text-xs font-medium text-neutral-300">
+                    Expérience Staff (à titre informatif, non noté) *
                   </label>
                   <textarea
-                    id="app-why-aetheria"
+                    id="app-experience"
                     rows={3}
                     required
-                    minLength={10}
-                    value={whyAetheria}
-                    onChange={(e) => setWhyAetheria(e.target.value)}
-                    placeholder="Expliquez pourquoi vous souhaitez vous investir sur Aetheria RP plutôt qu'ailleurs..."
+                    minLength={3}
+                    maxLength={2000}
+                    value={experience}
+                    onChange={(e) => setExperience(e.target.value)}
+                    placeholder="Expliquez vos éventuelles expériences passées (serveurs, grade, durée), ou indiquez « Aucune expérience » si vous débutez..."
                     className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
                   />
                 </div>
+              </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="app-motivation" className="block text-xs font-medium text-neutral-300">
-                    3. Motivation générale (minimum 20 caractères) *
-                  </label>
-                  <textarea
-                    id="app-motivation"
-                    rows={4}
-                    required
-                    minLength={20}
-                    value={motivation}
-                    onChange={(e) => setMotivation(e.target.value)}
-                    placeholder="Présentez votre motivation, votre sérieux et ce que vous souhaitez apporter à la communauté..."
-                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                  />
+              {/* 2. Partie A — 10 Questions de Motivation & Personnalité (50 points) */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1f1f26]">
+                  <h2 className="text-sm font-semibold text-white">
+                    Partie A — 10 Questions de Motivation &amp; Personnalité
+                  </h2>
+                  <span className="text-[11px] font-medium text-[#d97706]">
+                    0 à 5 points par question (50 points)
+                  </span>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="app-conflict" className="block text-xs font-medium text-neutral-300">
-                    4. Mise en situation 1 (Conflit joueurs) : Deux joueurs s’insultent en ticket ou en jeu, comment réagis-tu ? *
-                  </label>
-                  <textarea
-                    id="app-conflict"
-                    rows={3}
-                    required
-                    minLength={10}
-                    value={conflictSituation}
-                    onChange={(e) => setConflictSituation(e.target.value)}
-                    placeholder="Décrivez votre attitude, votre méthode d’écoute et les actions concrètes à entreprendre..."
-                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                  />
+                <div className="space-y-4">
+                  {PART_A_CRITERIA.map((criterion) => (
+                    <div key={criterion.key} className="space-y-1.5">
+                      <label
+                        htmlFor={`app-${criterion.key}`}
+                        className="block text-xs font-medium text-neutral-200 leading-relaxed"
+                      >
+                        <span className="font-semibold text-[#d97706]">
+                          {criterion.number}. {criterion.shortTitle} :
+                        </span>{' '}
+                        {criterion.question} *
+                      </label>
+                      <textarea
+                        id={`app-${criterion.key}`}
+                        rows={3}
+                        required
+                        minLength={10}
+                        maxLength={2000}
+                        value={answers[criterion.key]}
+                        onChange={(e) => handleAnswerChange(criterion.key, e.target.value)}
+                        placeholder={criterion.placeholder}
+                        className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Partie B — 10 Mises en situation concrètes (50 points) */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1f1f26]">
+                  <h2 className="text-sm font-semibold text-white">
+                    Partie B — 10 Mises en situation concrètes
+                  </h2>
+                  <span className="text-[11px] font-medium text-[#d97706]">
+                    0 à 5 points par question (50 points · Total /100)
+                  </span>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="app-impartiality" className="block text-xs font-medium text-neutral-300">
-                    5. Mise en situation 2 (Impartialité) : Un joueur conteste une sanction ou est un ami proche à toi qui a enfreint une règle, que fais-tu ? *
-                  </label>
-                  <textarea
-                    id="app-impartiality"
-                    rows={3}
-                    required
-                    minLength={10}
-                    value={impartialitySituation}
-                    onChange={(e) => setImpartialitySituation(e.target.value)}
-                    placeholder="Expliquez comment vous garantissez la neutralité et le respect strict du règlement..."
-                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="app-urgency" className="block text-xs font-medium text-neutral-300">
-                    6. Mise en situation 3 (Gestion de l’urgence) : Plusieurs tickets arrivent en même temps et tu es seul connecté en staff, comment gères-tu la situation ? *
-                  </label>
-                  <textarea
-                    id="app-urgency"
-                    rows={3}
-                    required
-                    minLength={10}
-                    value={urgencySituation}
-                    onChange={(e) => setUrgencySituation(e.target.value)}
-                    placeholder="Décrivez votre organisation, vos priorités et votre communication envers les joueurs..."
-                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                  />
+                <div className="space-y-4">
+                  {PART_B_CRITERIA.map((criterion) => (
+                    <div key={criterion.key} className="space-y-1.5">
+                      <label
+                        htmlFor={`app-${criterion.key}`}
+                        className="block text-xs font-medium text-neutral-200 leading-relaxed"
+                      >
+                        <span className="font-semibold text-[#d97706]">
+                          {criterion.number}. {criterion.shortTitle} :
+                        </span>{' '}
+                        {criterion.question} *
+                      </label>
+                      <textarea
+                        id={`app-${criterion.key}`}
+                        rows={3}
+                        required
+                        minLength={10}
+                        maxLength={2000}
+                        value={answers[criterion.key]}
+                        onChange={(e) => handleAnswerChange(criterion.key, e.target.value)}
+                        placeholder={criterion.placeholder}
+                        className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -468,14 +505,14 @@ export function OffersPage({
                 <button
                   type="button"
                   onClick={handleBackToOffers}
-                  className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
+                  className="rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-5 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-150 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   {submitting ? 'Envoi en cours...' : 'Envoyer ma candidature'}
@@ -488,15 +525,18 @@ export function OffersPage({
     );
   }
 
-  // --- Clean, Uncluttered Job Cards Grid ---
+  // --- Modern Recruitment Cards Grid ---
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-12">
       {/* Header */}
-      <div className="max-w-2xl space-y-3">
+      <div className="max-w-2xl space-y-3 pb-8 border-b border-[#1f1f26]">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
-          Nous rejoindre · Recrutement Aetheria RP
+          Nous rejoindre · Recrutement Nocturna Roleplay
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+        <h1
+          className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white"
+          style={{ textWrap: 'balance' }}
+        >
           Rejoindre l’équipe du serveur
         </h1>
         <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
@@ -511,7 +551,7 @@ export function OffersPage({
           {[1, 2, 3, 4].map((idx) => (
             <div
               key={idx}
-              className="h-52 rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] animate-pulse p-6"
+              className="h-56 rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] animate-pulse p-6"
             />
           ))}
         </div>
@@ -521,37 +561,65 @@ export function OffersPage({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {offers.map((offer) => (
+          {offers.map((offer, index) => (
             <article
               key={offer.id}
-              className="flex flex-col justify-between rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 sm:p-7 hover:border-amber-700/50 transition-colors"
+              className="relative overflow-hidden surface-panel surface-panel-hover rounded-2xl p-6 sm:p-8 flex flex-col justify-between"
             >
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-block rounded-md border border-amber-700/35 bg-amber-600/10 px-2.5 py-0.5 text-xs font-medium text-[#d97706]">
-                    Recrutement ouvert
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-[#a1a1aa]">
+                    <span className="font-mono font-semibold text-[#d97706] tabular-nums">
+                      0{index + 1}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{offer.department}</span>
+                  </div>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                      offer.is_open
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
+                        : 'border-rose-500/35 bg-rose-500/10 text-rose-400'
+                    }`}
+                  >
+                    {offer.is_open ? 'Recrutement ouvert' : 'Recrutement fermé'}
                   </span>
                 </div>
 
                 <h2 className="font-display text-2xl font-bold text-white">{offer.title}</h2>
 
-                <p className="text-sm text-[#a1a1aa] leading-relaxed line-clamp-3">
-                  {offer.summary}
-                </p>
+                {offer.commitment?.trim() ? (
+                  <p className="text-xs text-[#a1a1aa]">{offer.commitment}</p>
+                ) : null}
               </div>
 
               <div className="pt-6 mt-6 border-t border-[#1f1f26] flex items-center justify-between gap-4">
                 <span className="text-xs text-[#a1a1aa]">
-                  {user ? `Connecté : ${user.pseudo}` : 'Connexion requise'}
+                  {offer.is_open
+                    ? user
+                      ? `Connecté : ${user.pseudo}`
+                      : 'Connexion requise'
+                    : 'Candidatures fermées'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleOpenOffer(offer)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Postuler
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                {offer.is_open ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOffer(offer)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-semibold text-[#050507] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Postuler
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2 text-xs font-semibold text-neutral-500 whitespace-nowrap shrink-0 cursor-not-allowed"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    Fermé
+                  </button>
+                )}
               </div>
             </article>
           ))}
