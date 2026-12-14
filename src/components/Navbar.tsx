@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LogOut, Menu, Shield, X } from 'lucide-react';
 import type { PageRoute, UserProfile } from '../types';
+import { StyledRoleText } from './StyledRoleText';
 
 interface NavbarProps {
   currentRoute: PageRoute;
@@ -89,7 +90,7 @@ export function Navbar({ currentRoute, onNavigate, user, onLogout }: NavbarProps
                 className="max-w-[160px] truncate text-sm font-semibold text-white hover:text-[#d97706] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title={user.pseudo}
               >
-                {user.pseudo}
+                <StyledRoleText text={user.pseudo} html={user.role_name_html} />
               </button>
               <button
                 type="button"
@@ -159,7 +160,7 @@ export function Navbar({ currentRoute, onNavigate, user, onLogout }: NavbarProps
                   onClick={() => handleLinkClick('/espace-joueur')}
                   className="w-full rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-sm font-semibold text-[#050507] transition-colors cursor-pointer truncate"
                 >
-                  {user.pseudo} · Espace Joueur
+                  <StyledRoleText text={user.pseudo} html={user.role_name_html} /> · Espace Joueur
                 </button>
                 <button
                   type="button"

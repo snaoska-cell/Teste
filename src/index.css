@@ -50,6 +50,94 @@
   }
 }
 
+@keyframes roleFxGlow {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 3px currentColor);
+  }
+  50% {
+    filter: brightness(1.22) drop-shadow(0 0 10px currentColor);
+  }
+}
+
+@keyframes roleFxShine {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+@keyframes roleFxRainbow {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+@keyframes roleFxFire {
+  0%, 100% {
+    text-shadow: 0 0 6px #f59e0b, 0 -2px 12px #ef4444;
+  }
+  50% {
+    text-shadow: 0 0 10px #fde047, 0 -4px 18px #dc2626;
+  }
+}
+
+@keyframes roleFxPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+.role-fx-glow {
+  display: inline-block;
+  animation: roleFxGlow 2.4s ease-in-out infinite;
+}
+
+.role-fx-shine {
+  display: inline-block;
+  background-image: linear-gradient(110deg, currentColor 32%, #ffffff 50%, currentColor 68%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: roleFxShine 2.8s linear infinite;
+}
+
+.role-fx-rainbow {
+  display: inline-block;
+  background-image: linear-gradient(
+    90deg,
+    #f59e0b,
+    #fb7185,
+    #c084fc,
+    #38bdf8,
+    #34d399,
+    #f59e0b
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: roleFxRainbow 3.6s linear infinite;
+}
+
+.role-fx-fire {
+  display: inline-block;
+  animation: roleFxFire 1.6s ease-in-out infinite;
+}
+
+.role-fx-pulse {
+  display: inline-block;
+  animation: roleFxPulse 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

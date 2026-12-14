@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Send } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Lock, Send } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
 import {
   PART_A_CRITERIA,
@@ -246,6 +246,14 @@ export function OffersPage({
                   Candidature envoyée
                 </h2>
                 <p className="text-sm text-[#a1a1aa]">{submitSuccess}</p>
+              </div>
+              <div className="mx-auto max-w-lg rounded-xl border border-yellow-500/45 bg-yellow-500/10 px-4 py-3.5 text-left text-xs text-yellow-100 flex items-start gap-3">
+                <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  Inutile de contacter le staff en privé, en jeu ou par ticket : toutes les
+                  candidatures sont étudiées et traitées par notre équipe. Suivez l’avancement
+                  directement depuis votre Espace Joueur.
+                </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <button
@@ -498,6 +506,20 @@ export function OffersPage({
                       />
                     </div>
                   ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-yellow-500/45 bg-yellow-500/10 px-4 py-3.5 text-sm text-yellow-100 flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 leading-relaxed">
+                  <p className="font-semibold text-yellow-300 text-xs uppercase tracking-wider">
+                    Inutile de relancer l’équipe
+                  </p>
+                  <p className="text-xs sm:text-sm text-yellow-100/95">
+                    Merci de ne pas contacter le staff en privé, en jeu ou par ticket au sujet de
+                    votre candidature. Toutes les candidatures sont examinées et traitées avec
+                    attention : la réponse apparaîtra directement dans votre Espace Joueur.
+                  </p>
                 </div>
               </div>
 

@@ -133,6 +133,7 @@ export default function App() {
             admin={admin}
             adminToken={adminToken}
             onAdminLogin={handleAdminLogin}
+            onAdminUpdated={(updated) => setAdmin(updated)}
             onAdminLogout={handleAdminLogout}
           />
         )}

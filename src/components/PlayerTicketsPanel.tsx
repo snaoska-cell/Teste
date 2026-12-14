@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Send,
   Shield,
+  Star,
   Ticket,
   X,
 } from 'lucide-react';
@@ -89,10 +90,15 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
   const [message, setMessage] = useState('');
   const [creating, setCreating] = useState(false);
 
-  // Reply states
+  // Reply & rating states
   const [replyInput, setReplyInput] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [closingTicket, setClosingTicket] = useState(false);
+  const [ratingValue, setRatingValue] = useState<number | null>(null);
+  const [hoverRating, setHoverRating] = useState<number | null>(null);
+  const [ratingComment, setRatingComment] = useState('');
+  const [submittingRating, setSubmittingRating] = useState(false);
+  const [dismissingRating, setDismissingRating] = useState(false);
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
@@ -114,6 +120,8 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
       try {
         const res = await apiFetch<{ ticket: TicketRecord }>(`/api/tickets/${ticketId}`, { token });
         setSelectedTicket(res.ticket);
+        setRatingValue(null);
+        setRatingComment('');
         setTickets((prev) =>
           prev.map((t) => (t.id === ticketId ? { ...t, ...res.ticket } : t))
         );
@@ -199,6 +207,7 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
         {
           method: 'POST',
           token,
+          body: {},
         }
       );
       setSelectedTicket(res.ticket);
@@ -210,6 +219,63 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
       setError(err instanceof ApiError ? err.message : 'Impossible de clôturer le ticket.');
     } finally {
       setClosingTicket(false);
+    }
+  };
+
+  const handleSubmitRating = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || ratingValue === null) return;
+    setError(null);
+    setSuccess(null);
+    setSubmittingRating(true);
+    try {
+      const res = await apiFetch<{ message: string; ticket: TicketRecord }>(
+        `/api/tickets/${selectedTicket.id}/rate`,
+        {
+          method: 'POST',
+          token,
+          body: {
+            rating: ratingValue,
+            comment: ratingComment.trim(),
+          },
+        }
+      );
+      setSelectedTicket(res.ticket);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === res.ticket.id ? res.ticket : t))
+      );
+      setRatingValue(null);
+      setRatingComment('');
+      setSuccess(res.message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible d’enregistrer votre note.');
+    } finally {
+      setSubmittingRating(false);
+    }
+  };
+
+  const handleDismissRating = async () => {
+    if (!selectedTicket) return;
+    setError(null);
+    setSuccess(null);
+    setDismissingRating(true);
+    try {
+      const res = await apiFetch<{ message: string; ticket: TicketRecord }>(
+        `/api/tickets/${selectedTicket.id}/dismiss-rating`,
+        {
+          method: 'POST',
+          token,
+          body: {},
+        }
+      );
+      setSelectedTicket(res.ticket);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === res.ticket.id ? res.ticket : t))
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Action impossible.');
+    } finally {
+      setDismissingRating(false);
     }
   };
 
@@ -403,7 +469,9 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
                       <span className="font-mono tabular-nums mr-1.5">#{ticket.id}</span>
                       {ticket.category}
                     </span>
-                    <TicketStatusBadge status={ticket.status} />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <TicketStatusBadge status={ticket.status} />
+                    </div>
                   </div>
                   <p className="text-sm font-semibold text-white truncate">{ticket.subject}</p>
                   <div className="flex items-center justify-between text-[11px] text-[#a1a1aa]">
@@ -460,7 +528,31 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
                 {/* Conversation Thread */}
                 <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
                   {(selectedTicket.messages ?? []).map((msg) => {
-                    const isAdmin = msg.sender_role === 'admin';
+                    const isSystem =
+                      msg.sender_role === 'admin' &&
+                      msg.sender_name.startsWith('Système automatique');
+                    const isAdmin = msg.sender_role === 'admin' && !isSystem;
+                    if (isSystem) {
+                      return (
+                        <div
+                          key={msg.id}
+                          className="rounded-xl border border-zinc-800/80 bg-[#07070a] px-4 py-2.5 space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-400/90">
+                              <Clock className="w-3 h-3" />
+                              Système Nocturna
+                            </span>
+                            <span className="text-neutral-500 tabular-nums">
+                              {formatDateTime(msg.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#a1a1aa] whitespace-pre-line leading-relaxed break-words">
+                            {msg.message}
+                          </p>
+                        </div>
+                      );
+                    }
                     return (
                       <div
                         key={msg.id}
@@ -495,6 +587,158 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
                     );
                   })}
                 </div>
+
+                {/* Staff Rating Block (0 to 5) */}
+                {(() => {
+                  const hasStaffReply = (selectedTicket.messages ?? []).some(
+                    (m) =>
+                      m.sender_role === 'admin' && !m.sender_name.startsWith('Système automatique')
+                  );
+                  const isRatingExpired = Boolean(
+                    selectedTicket.rating_expires_at &&
+                      Date.parse(
+                        selectedTicket.rating_expires_at.replace(' ', 'T') +
+                          (selectedTicket.rating_expires_at.includes('T') ? '' : 'Z')
+                      ) <= Date.now()
+                  );
+                  const canShowRating =
+                    selectedTicket.rating !== null && selectedTicket.rating !== undefined
+                      ? true
+                      : selectedTicket.status === 'Fermé' &&
+                        !selectedTicket.rating_dismissed &&
+                        !isRatingExpired &&
+                        (Boolean(selectedTicket.handled_by_admin_id) ||
+                          Boolean(selectedTicket.handled_by_admin_name) ||
+                          hasStaffReply);
+                  if (!canShowRating) return null;
+
+                  const ratingLabels: Record<number, string> = {
+                    0: '0/5 — Très insatisfait',
+                    1: '1/5 — Insuffisant',
+                    2: '2/5 — Moyen',
+                    3: '3/5 — Correct',
+                    4: '4/5 — Très bien',
+                    5: '5/5 — Excellent',
+                  };
+                  const activePreview = hoverRating ?? ratingValue;
+
+                  return (
+                    <div className="rounded-xl border border-amber-700/40 bg-[#050507] p-4 space-y-3">
+                      {selectedTicket.rating !== null && selectedTicket.rating !== undefined ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                              <Star className="w-3.5 h-3.5 text-[#d97706] fill-[#d97706]" />
+                              Évaluation enregistrée —{' '}
+                              {selectedTicket.rated_staff_name ||
+                                selectedTicket.handled_by_admin_name ||
+                                'Staff'}
+                            </span>
+                            <span className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
+                              {selectedTicket.rating} / 5
+                            </span>
+                          </div>
+                          {selectedTicket.rating_comment && (
+                            <p className="text-xs text-[#e4e4e7] whitespace-pre-line">
+                              « {selectedTicket.rating_comment} »
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <form onSubmit={handleSubmitRating} className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                              <Star className="w-3.5 h-3.5 text-[#d97706] fill-[#d97706]" />
+                              Évaluation du support (
+                              {selectedTicket.handled_by_admin_name || 'Staff Nocturna'})
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-[#a1a1aa] leading-relaxed">
+                            Ce ticket est clôturé. Vous disposez de 8 heures pour évaluer votre
+                            prise en charge de 0 à 5 étoiles (facultatif).
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div
+                              className="inline-flex items-center gap-1 rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-2 py-1.5"
+                              onMouseLeave={() => setHoverRating(null)}
+                            >
+                              {[1, 2, 3, 4, 5].map((star) => {
+                                const filled =
+                                  activePreview !== null && activePreview >= star;
+                                return (
+                                  <button
+                                    key={star}
+                                    type="button"
+                                    onMouseEnter={() => setHoverRating(star)}
+                                    onClick={() => setRatingValue(star)}
+                                    aria-label={`Attribuer ${star} sur 5`}
+                                    className="p-1 transition-transform hover:scale-110 cursor-pointer"
+                                  >
+                                    <Star
+                                      className={`w-5 h-5 transition-colors ${
+                                        filled
+                                          ? 'fill-[#d97706] text-[#d97706]'
+                                          : 'text-neutral-600 hover:text-neutral-400'
+                                      }`}
+                                    />
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setRatingValue(0)}
+                              className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                                ratingValue === 0
+                                  ? 'border-rose-500/60 bg-rose-500/15 text-rose-200'
+                                  : 'border-zinc-800 bg-[#0c0c0f] text-[#a1a1aa] hover:text-white'
+                              }`}
+                            >
+                              0/5
+                            </button>
+
+                            {activePreview !== null && (
+                              <span className="text-xs font-semibold text-amber-300 tabular-nums">
+                                {ratingLabels[activePreview]}
+                              </span>
+                            )}
+                          </div>
+
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={ratingComment}
+                            onChange={(e) => setRatingComment(e.target.value)}
+                            placeholder="Commentaire optionnel sur l’aide reçue..."
+                            className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                          />
+
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={dismissingRating || submittingRating}
+                              onClick={handleDismissRating}
+                              className="rounded-xl border border-zinc-800 bg-[#121216] px-3 py-2 text-xs font-medium text-[#a1a1aa] hover:border-zinc-700 hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              {dismissingRating ? '...' : 'Ne pas noter'}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={submittingRating || dismissingRating || ratingValue === null}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {submittingRating ? 'Envoi...' : 'Envoyer la note'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Reply Box or Closed Banner */}
                 {selectedTicket.status === 'Fermé' ? (

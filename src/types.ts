@@ -7,16 +7,266 @@ export type PageRoute =
   | '/espace-joueur'
   | '/admin';
 
+export type AccountStandingStatus = 'good' | 'limited' | 'very_at_risk' | 'suspended';
+
+export type SanctionAppealStatus = 'none' | 'pending' | 'accepted' | 'rejected';
+
+export interface UserWarningRecord {
+  id: number;
+  user_id: number;
+  admin_id: number | null;
+  admin_name: string;
+  severity: 'Mineur' | 'Modéré' | 'Grave' | string;
+  reason: string;
+  is_active: boolean;
+  expires_at?: string | null;
+  appeal_status?: SanctionAppealStatus;
+  appeal_message?: string;
+  appeal_reply?: string;
+  appeal_created_at?: string | null;
+  appeal_reviewed_by?: string;
+  appeal_reviewed_at?: string | null;
+  created_at: string;
+}
+
+export interface UserStaffNoteRecord {
+  id: number;
+  user_id: number;
+  admin_id: number | null;
+  admin_name: string;
+  content: string;
+  created_at: string;
+}
+
 export interface UserProfile {
   id: number;
   pseudo: string;
   email: string;
+  role_id?: string;
+  role_name?: string;
+  role_name_html?: string;
+  is_suspended?: boolean;
+  suspension_reason?: string;
+  suspended_until?: string | null;
+  suspended_at?: string | null;
+  suspended_by_name?: string;
+  suspension_appeal_status?: SanctionAppealStatus;
+  suspension_appeal_message?: string;
+  suspension_appeal_reply?: string;
+  suspension_appeal_created_at?: string | null;
+  suspension_appeal_reviewed_by?: string;
+  suspension_appeal_reviewed_at?: string | null;
+  active_warnings_count?: number;
+  warn_threshold?: number;
+  standing_status?: AccountStandingStatus;
+  standing_label?: string;
+  warnings?: UserWarningRecord[];
+  created_at: string;
+}
+
+export type PermissionKey =
+  | 'tickets_view'
+  | 'tickets_reply'
+  | 'tickets_close'
+  | 'tickets_delete'
+  | 'apps_view'
+  | 'apps_review'
+  | 'apps_delete'
+  | 'offers_manage'
+  | 'team_manage'
+  | 'team_add'
+  | 'team_edit'
+  | 'team_delete'
+  | 'rules_manage'
+  | 'players_manage'
+  | 'logs_view'
+  | 'roles_manage'
+  | 'staff_dossiers_view'
+  | 'staff_dossiers_sanction';
+
+export type RolePermissions = Record<PermissionKey, boolean>;
+
+export interface StaffRole {
+  id: string;
+  name: string;
+  color: string;
+  name_html: string;
+  permissions: RolePermissions;
+  is_founder: boolean;
+  is_system: boolean;
+  sort_order: number;
+  users_count?: number;
+}
+
+export interface StaffMemberAccount {
+  id: number;
+  name: string;
+  email: string;
+  specialty: string;
+  show_on_team: boolean;
+  role_id: string;
+  role_name: string;
+  role_color: string;
+  role_name_html: string;
+  is_founder: boolean;
+  created_at: string;
+}
+
+export interface TeamMemberItem {
+  id: number;
+  name: string;
+  role_id: string;
+  role_name: string;
+  role_color: string;
+  role_name_html: string;
+  is_founder: boolean;
+  specialty: string;
+  avatar_url: string;
+  sort_order: number;
+}
+
+export interface RulesLastModified {
+  updated_at: string;
+  updated_by_name: string;
+  updated_by_role_name?: string;
+  updated_by_role_html?: string;
+}
+
+export interface RuleItemRecord {
+  id: string;
+  section_id: string;
+  title: string;
+  shortDesc: string;
+  details: string;
+  sanction: string;
+  sort_order: number;
+  updated_at?: string;
+  updated_by_name?: string;
+  updated_by_role_name?: string;
+  updated_by_role_html?: string;
+}
+
+export interface RuleCategoryRecord {
+  id: string;
+  index: string;
+  title: string;
+  subtitle: string;
+  sort_order?: number;
+  updated_at?: string;
+  updated_by_name?: string;
+  updated_by_role_name?: string;
+  updated_by_role_html?: string;
+  rules: RuleItemRecord[];
+}
+
+export interface RulesPayload {
+  categories: RuleCategoryRecord[];
+  last_modified: RulesLastModified | null;
+}
+
+export interface AdminPlayerRecord {
+  id: number;
+  pseudo: string;
+  email: string;
+  role_id: string;
+  role_name: string;
+  role_name_html: string;
+  is_verified: boolean;
+  is_suspended: boolean;
+  suspension_reason: string;
+  suspended_until: string | null;
+  suspended_at: string | null;
+  suspended_by_name: string;
+  suspension_appeal_status: SanctionAppealStatus;
+  suspension_appeal_message: string;
+  suspension_appeal_reply: string;
+  suspension_appeal_created_at: string | null;
+  suspension_appeal_reviewed_by: string;
+  suspension_appeal_reviewed_at: string | null;
+  active_warnings_count: number;
+  total_warnings_count: number;
+  pending_appeals_count: number;
+  notes_count: number;
+  warn_threshold: number;
+  standing_status: AccountStandingStatus;
+  standing_label: string;
+  created_at: string;
+}
+
+export interface AdminPlayerGroupOption {
+  id: string;
+  name: string;
+  name_html: string;
+  users_count?: number;
+}
+
+export interface AdminPlayersPayload {
+  players: AdminPlayerRecord[];
+  groups: AdminPlayerGroupOption[];
+}
+
+export interface AdminPlayerDetailPayload {
+  player: AdminPlayerRecord;
+  warnings: UserWarningRecord[];
+  notes: UserStaffNoteRecord[];
+}
+
+export interface DiscordWebhookSettings {
+  enabled: boolean;
+  default_webhook_url: string;
+  applications_webhook_url: string;
+  tickets_webhook_url: string;
+  sanctions_webhook_url: string;
+  notify_applications: boolean;
+  notify_tickets: boolean;
+  notify_sanctions: boolean;
+  updated_at?: string;
+}
+
+export interface AdminSummaryStats {
+  pending_applications: number;
+  pending_app_appeals: number;
+  open_tickets: number;
+  players_total: number;
+  players_suspended: number;
+  players_warned: number;
+  pending_sanction_appeals: number;
+  open_offers: number;
+  total_offers: number;
+}
+
+export type AdminLogCategory =
+  | 'applications'
+  | 'tickets'
+  | 'offers'
+  | 'rules'
+  | 'team'
+  | 'players'
+  | 'roles'
+  | 'staff';
+
+export interface AdminLogEntry {
+  id: number;
+  actor_id: number | null;
+  actor_name: string;
+  actor_role_name: string;
+  actor_role_html: string;
+  category: AdminLogCategory;
+  action: string;
+  details: string;
   created_at: string;
 }
 
 export interface AdminProfile {
   id: number;
   email: string;
+  name: string;
+  role_id: string;
+  role_name: string;
+  role_color: string;
+  role_name_html: string;
+  is_founder: boolean;
+  permissions: RolePermissions;
   created_at?: string;
 }
 
@@ -90,6 +340,7 @@ export interface TicketMessageItem {
   ticket_id: number;
   sender_role: 'player' | 'admin';
   sender_name: string;
+  admin_id?: number | null;
   message: string;
   created_at: string;
 }
@@ -102,10 +353,108 @@ export interface TicketRecord {
   category: string;
   subject: string;
   status: TicketStatus;
+  handled_by_admin_id?: number | null;
+  handled_by_admin_name?: string;
+  auto_close_at?: string | null;
+  closing_initiated_by?: string;
+  rating?: number | null;
+  rating_comment?: string;
+  rated_at?: string | null;
+  rated_staff_name?: string;
+  rating_expires_at?: string | null;
+  rating_dismissed?: boolean;
   created_at: string;
   updated_at: string;
   closed_at: string | null;
   messages_count?: number;
   last_sender_role?: 'player' | 'admin' | null;
   messages?: TicketMessageItem[];
+}
+
+export type StaffSanctionType = 'Avertissement' | 'Blâme' | 'Rétrogradation' | 'Suspension';
+
+export interface StaffTicketRatingRecord {
+  id: number;
+  ticket_id: number;
+  ticket_subject: string;
+  ticket_category: string;
+  staff_admin_id: number | null;
+  staff_name: string;
+  user_id: number;
+  player_pseudo: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}
+
+export interface StaffSanctionRecord {
+  id: number;
+  staff_admin_id: number;
+  type: StaffSanctionType;
+  severity: 'Mineur' | 'Modéré' | 'Grave' | string;
+  reason: string;
+  duration_label: string;
+  expires_at: string | null;
+  is_active: boolean;
+  issued_by_id: number | null;
+  issued_by_name: string;
+  resolved_by_name: string;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface StaffDossierNoteRecord {
+  id: number;
+  staff_admin_id: number;
+  author_admin_id: number | null;
+  author_name: string;
+  content: string;
+  created_at: string;
+}
+
+export interface StaffDossierRecord {
+  id: number;
+  name: string;
+  email: string;
+  specialty: string;
+  show_on_team: boolean;
+  role_id: string;
+  role_name: string;
+  role_color: string;
+  role_name_html: string;
+  is_founder: boolean;
+  created_at: string;
+  tickets_handled_count: number;
+  tickets_closed_count: number;
+  tickets_7d_count: number;
+  messages_sent_count: number;
+  avg_response_minutes: number | null;
+  ratings_count: number;
+  positive_ratings_count: number;
+  average_rating: number | null;
+  actions_count: number;
+  actions_7d_count: number;
+  active_sanctions_count: number;
+  total_sanctions_count: number;
+  is_staff_suspended: boolean;
+  notes_count: number;
+}
+
+export interface StaffDossierDetailPayload {
+  staff: StaffDossierRecord;
+  ratings: StaffTicketRatingRecord[];
+  sanctions: StaffSanctionRecord[];
+  notes: StaffDossierNoteRecord[];
+  recent_logs: AdminLogEntry[];
+}
+
+export interface TicketMacro {
+  id: number;
+  title: string;
+  category: string;
+  content: string;
+  created_by_name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
 }
