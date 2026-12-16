@@ -99,15 +99,19 @@ export function toMysqlDatetime(input = new Date()) {
 
 export function isDbConnectionError(err) {
   if (!err) return false;
-  const code = String(err.code || '');
+  const code = String(err.code || err.errors?.[0]?.code || '');
   return (
     code === 'ECONNREFUSED' ||
     code === 'ETIMEDOUT' ||
     code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
     code === 'EHOSTUNREACH' ||
     code === 'ENETUNREACH' ||
     code === 'ECONNRESET' ||
+    code === 'ECONNABORTED' ||
+    code === 'EPIPE' ||
     code === 'PROTOCOL_CONNECTION_LOST' ||
+    code === 'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR' ||
     code === 'ER_ACCESS_DENIED_ERROR' ||
     code === 'ER_BAD_DB_ERROR'
   );

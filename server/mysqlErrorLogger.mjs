@@ -18,10 +18,14 @@ const CONNECTION_ERROR_CODES = new Set([
   'ECONNREFUSED',
   'ETIMEDOUT',
   'ENOTFOUND',
+  'EAI_AGAIN',
   'EHOSTUNREACH',
   'ENETUNREACH',
   'ECONNRESET',
+  'ECONNABORTED',
+  'EPIPE',
   'PROTOCOL_CONNECTION_LOST',
+  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
   'ER_ACCESS_DENIED_ERROR',
   'ER_BAD_DB_ERROR',
   'MYSQL_UNAVAILABLE',
@@ -134,11 +138,15 @@ export function logMysqlError(err, context = {}) {
 
   const nowIso = new Date().toISOString();
   const nowMs = Date.now();
-  const code = String(err?.code || context?.code || 'MYSQL_ERROR').slice(0, 64);
+  const code = String(
+    err?.code || err?.errors?.[0]?.code || context?.code || 'MYSQL_ERROR'
+  ).slice(0, 64);
   const errno =
     typeof err?.errno === 'number' && Number.isFinite(err.errno) ? err.errno : null;
   const sqlState = typeof err?.sqlState === 'string' ? err.sqlState.slice(0, 16) : '';
-  const message = String(err?.message || err || 'Erreur MySQL inconnue')
+  const message = String(
+    err?.message || err?.errors?.[0]?.message || err || 'Erreur MySQL inconnue'
+  )
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 800);
@@ -213,7 +221,7 @@ export function logMysqlError(err, context = {}) {
       if (nowMs - lastConnWarnAt >= CONSOLE_WARN_THROTTLE_MS) {
         lastConnWarnAt = nowMs;
         console.log(
-          `[MySQL] En attente de disponibilité de la base (${entry.host}:${entry.port}/${entry.database}) — détails archivés dans logs/mysql-errors.jsonl.`
+          `[MySQL] Base distante hors ligne ou en attente (${entry.host}:${entry.port}/${entry.database}) — suivi disponible dans le journal Admin.`
         );
       }
     } else {
