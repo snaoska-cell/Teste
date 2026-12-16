@@ -18,9 +18,9 @@ import type { TicketRecord, TicketStatus } from '../types';
 export const TICKET_CATEGORIES = [
   'Question générale',
   'Support technique / Bug',
-  'Signalement joueur',
-  'Demande de déban',
-  'Partenariat & Factions',
+  'Signalement membre',
+  'Contestation de sanction',
+  'Partenariat & Créations',
   'Autre demande',
 ];
 
@@ -72,9 +72,16 @@ export function TicketStatusBadge({ status }: { status: TicketStatus }) {
 interface PlayerTicketsPanelProps {
   token: string;
   initialOpenForm?: boolean;
+  initialCategory?: string;
+  openFormSignal?: number;
 }
 
-export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTicketsPanelProps) {
+export function PlayerTicketsPanel({
+  token,
+  initialOpenForm = false,
+  initialCategory,
+  openFormSignal,
+}: PlayerTicketsPanelProps) {
   const [tickets, setTickets] = useState<TicketRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -85,10 +92,24 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
 
   // Create form states
   const [showCreateForm, setShowCreateForm] = useState(initialOpenForm);
-  const [category, setCategory] = useState(TICKET_CATEGORIES[0]);
+  const [category, setCategory] = useState(
+    initialCategory && TICKET_CATEGORIES.includes(initialCategory)
+      ? initialCategory
+      : TICKET_CATEGORIES[0]
+  );
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (openFormSignal && openFormSignal > 0) {
+      setSelectedTicket(null);
+      setShowCreateForm(true);
+      if (initialCategory && TICKET_CATEGORIES.includes(initialCategory)) {
+        setCategory(initialCategory);
+      }
+    }
+  }, [openFormSignal, initialCategory]);
 
   // Reply & rating states
   const [replyInput, setReplyInput] = useState('');
@@ -288,7 +309,7 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
             Support par tickets ({tickets.length})
           </h2>
           <p className="text-xs text-[#a1a1aa] mt-0.5">
-            Ouvrez un ticket et échangez directement avec l’administration Nocturna Roleplay.
+            Ouvrez un ticket et échangez directement avec l’administration Nocturna.
           </p>
         </div>
 
@@ -340,7 +361,7 @@ export function PlayerTicketsPanel({ token, initialOpenForm = false }: PlayerTic
             <h3 className="font-display text-base font-semibold text-white">
               Ouvrir un nouveau ticket
             </h3>
-            <span className="text-[11px] text-[#a1a1aa]">Suivi direct dans votre Espace Joueur</span>
+            <span className="text-[11px] text-[#a1a1aa]">Suivi direct dans votre Espace Membre</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

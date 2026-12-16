@@ -19,360 +19,204 @@ export interface RuleCategory {
 
 export const RULE_CATEGORIES: RuleCategory[] = [
   {
-    id: 'bases-rp',
+    id: 'esprit-horreur',
     index: '01',
-    title: 'Bases du RP',
-    subtitle: 'Lexique fondamental et principes d’immersion indispensables sur Nocturna Roleplay.',
+    title: 'Esprit & Immersion Horreur',
+    subtitle: 'Principes de partage, de respect des récits et de participation aux scénarios sur Nocturna.',
     rules: [
       {
-        id: 'metagaming',
-        title: 'Metagaming (Méta-jeu)',
-        shortDesc: 'Interdiction d’utiliser des informations obtenues hors jeu (HRP) en jeu (RP).',
+        id: 'spoilers-avertissements',
+        title: 'Spoilers & Avertissements de contenu',
+        shortDesc: 'Prévenez les membres avant de révéler la fin d’un film, jeu ou récit d’horreur.',
         details:
-          'Votre personnage ne connaît que ce qu’il a vu, entendu ou appris directement en jeu. Toute information provenant de Discord, d’un stream Twitch, d’un vocal externe ou d’un autre personnage que vous incarnez est strictement inutilisable en scène.',
+          'Lorsque vous publiez une analyse, critique ou théorie sur une œuvre récente (film, série, jeu vidéo, ARG, livre), indiquez clairement le titre concerné dès la première ligne afin de préserver la découverte des autres fans.',
         allowedExample:
-          'Retrouver un complice en le contactant via le téléphone en jeu ou en enquêtant sur les lieux fréquentés par son groupe.',
+          'Indiquer « [SPOILER — Hereditary] » en début de message avant de débattre d’une scène finale.',
         forbiddenExample:
-          'Regarder le live d’un autre joueur pour localiser un laboratoire secret ou rejoindre une fusillade après avoir lu un message sur Discord.',
+          'Dévoiler sans avertissement le twist d’un film sorti la veille dans un salon général ou une réponse.',
         exceptions:
-          'Aucune exception. Même une information entendue involontairement hors jeu doit être totalement ignorée par votre personnage.',
-        sanction: 'Sanction prévue : Warn lourd à Ban temporaire 3 à 7 jours (Ban définitif en cas de récidive ou stream-sniping).',
+          'Les classiques anciens largement connus restent acceptés dans les discussions dédiées, avec modération.',
+        sanction: 'Sanction prévue : Rappel à l’ordre ou suppression du passage concerné (Warn en cas de récidive volontaire).',
       },
       {
-        id: 'powergaming',
-        title: 'Powergaming',
-        shortDesc: 'Imposer des actions irréalistes ou physiquement impossibles dans la réalité.',
+        id: 'scenarios-choix',
+        title: 'Participation aux scénarios à choix multiples',
+        shortDesc: 'Jouez le jeu collectivement dans #horreur-survie sans tricher ni spammer.',
         details:
-          'Le Powergaming consiste à tirer parti des mécaniques du jeu pour accomplir des actes qu’un être humain normal ne pourrait pas réaliser, ou à refuser de subir les contraintes logiques d’une situation.',
+          'Les scénarios à choix multiples permettent à toute la communauté de décider de la suite d’une histoire d’épouvante. L’utilisation de doubles comptes pour fausser un vote ou la publication de choix hors-sujet sont interdits.',
         allowedExample:
-          'Abandonner une berline après un choc frontal violent et appeler une dépanneuse ou les secours sur place.',
+          'Voter avec votre compte principal et expliquer en commentaire pourquoi vous choisissez cette piste.',
         forbiddenExample:
-          'Escalader une montagne escarpée en supersportive, rouler avec quatre pneus crevés à 180 km/h ou porter trois personnes inconscientes simultanément.',
-        exceptions:
-          'Certains véhicules tout-terrain préparés sont tolérés sur pistes de terre à vitesse adaptée.',
-        sanction: 'Sanction prévue : Avertissement verbal à Warn (Ban temporaire 24h à 72h si la scène a été volontairement faussée).',
+          'Créer plusieurs comptes pour manipuler le dénouement d’un scénario interactif.',
+        sanction: 'Sanction prévue : Annulation des votes frauduleux et Warn (Suspension en cas de multi-compte).',
       },
       {
-        id: 'fearrp-nofear',
-        title: 'FearRP & NoFear',
-        shortDesc: 'Réagir de manière crédible face au danger, aux armes et à la mort.',
+        id: 'creations-credits',
+        title: 'Créations originales, Creepypastas & Crédits',
+        shortDesc: 'Citez systématiquement les auteurs lorsque vous partagez une œuvre qui n’est pas la vôtre.',
         details:
-          'Votre personnage tient à sa vie. Lorsqu’il est mis en joue à courte portée, encerclé ou gravement blessé, il doit adopter un comportement cohérent de peur, d’obéissance ou de prudence plutôt que de provoquer ses assaillants.',
+          'Que vous partagiez une nouvelle d’horreur, un court-métrage, une illustration ou une piste audio, précisez toujours s’il s’agit d’une création personnelle ou mentionnez le créateur d’origine.',
         allowedExample:
-          'Lever les mains lorsqu’un braqueur vous braque à bout portant, coopérer verbalement et tenter de négocier votre survie.',
+          'Publier une creepypasta traduite en citant son auteur original et la source de publication.',
         forbiddenExample:
-          'Sortir une arme alors que deux personnes vous tiennent déjà en joue, insulter des ravisseurs armés ou courir sous les balles sans chercher à se couvrir.',
-        exceptions:
-          'Un agent des forces de l’ordre ou un membre armé en couverture déjà en position de tir peut riposter si l’assaillant détourne son arme.',
-        sanction: 'Sanction prévue : Warn immédiat à Ban temporaire 24h à 7 jours selon la gravité de la scène.',
+          'Copier-coller le récit ou l’artwork d’un créateur indépendant en le présentant comme le vôtre.',
+        sanction: 'Sanction prévue : Retrait de la publication sans crédit, puis Warn si usurpation d’auteur.',
       },
       {
-        id: 'painrp',
-        title: 'PainRP (Gestion de la douleur)',
-        shortDesc: 'Jouer les blessures, chocs et séquelles physiques avec réalisme.',
+        id: 'flood-spam',
+        title: 'Qualité des échanges & Zéro Spam',
+        shortDesc: 'Évitez le flood, les chaînes répétitives et la publicité non autorisée.',
         details:
-          'Après un accident de voiture, une chute importante, un coup de taser ou une blessure par balle, votre personnage doit manifester la douleur vocalement et dans ses déplacements, et consulter un médecin (EMS) si nécessaire.',
+          'Les messages à répétition, liens publicitaires vers d’autres plateformes sans accord staff et publications vides destinées à saturer le fil d’actualité nuisent à la lecture des salons.',
         allowedExample:
-          'Rester sonné plusieurs secondes après un tonneau, boiter après une balle dans la jambe et suivre les soins prescrits par l’EMS.',
+          'Partager une recommandation de chaîne ou de court-métrage horreur pertinente dans le cadre d’une discussion.',
         forbiddenExample:
-          'Se relever immédiatement après avoir été percuté à pleine vitesse et sprinter sur 500 mètres pour s’enfuir.',
-        exceptions:
-          'Un très léger accrochage à basse vitesse (< 25 km/h) ne nécessite qu’une réaction brève.',
-        sanction: 'Sanction prévue : Avertissement verbal à Warn.',
-      },
-      {
-        id: 'freekill-rdm',
-        title: 'FreeKill (RDM) & CarKill (VDM)',
-        shortDesc: 'Interdiction de tuer ou renverser un joueur sans raison RP valable et construite.',
-        details:
-          'Toute agression mortelle doit être l’aboutissement d’une interaction claire, proportionnée et compréhensible par la victime. Utiliser un véhicule comme arme pour écraser volontairement des joueurs sans contexte strict est également proscrit.',
-        allowedExample:
-          'Ouvrir le feu après sommations claires lors d’un affrontement armé engagé ou d’une riposte légitime.',
-        forbiddenExample:
-          'Abattre un inconnu pour un simple regard, foncer délibérément sur un attroupement place centrale ou tuer un otage coopératif sans négociation.',
-        exceptions:
-          'Un accident involontaire dû à un défaut de freinage doit immédiatement être joué en scène (arrêt + appel EMS).',
-        sanction: 'Sanction prévue : Ban temporaire 3 à 7 jours minimum, jusqu’au Ban définitif immédiat en cas de FreeKill de masse.',
-      },
-      {
-        id: 'forcerp-nlr',
-        title: 'ForceRP & NLR (New Life Rule)',
-        shortDesc: 'Ne pas forcer un scénario sur autrui et respecter l’amnésie après coma.',
-        details:
-          'Le ForceRP consiste à imposer une issue unique sans laisser à l’autre joueur la possibilité d’interagir. Par ailleurs, selon la règle du NLR, si votre personnage sombre dans le coma et est réanimé à l’hôpital sans intervention EMS sur scène, il oublie les circonstances exactes de son agression.',
-        allowedExample:
-          'Utiliser les commandes d’action (/me) pour décrire votre geste tout en laissant un temps de réponse à votre interlocuteur.',
-        forbiddenExample:
-          'Forcer quelqu’un à vider intégralement son compte bancaire, ou revenir sur les lieux de votre mort 5 minutes plus tard pour vous venger.',
-        exceptions:
-          'Si un médecin EMS vous prend en charge sur scène et vous maintient conscient, vous conservez vos souvenirs (hors traumatisme sévère joué RP).',
-        sanction: 'Sanction prévue : Warn à Ban temporaire 48h.',
+          'Poster cinq fois le même lien d’invitation externe dans tous les salons du serveur.',
+        sanction: 'Sanction prévue : Suppression des messages à Warn / Suspension temporaire.',
       },
     ],
   },
   {
-    id: 'reglement-general',
+    id: 'securite-communaute',
     index: '02',
-    title: 'Règlement Général',
-    subtitle: 'Règles de conduite communautaire, technique et respect du cadre HRP.',
+    title: 'Sécurité & Respect Communautaire',
+    subtitle: 'Protection des membres, bienséance et limites strictes sur Nocturna.',
     rules: [
       {
-        id: 'comportement-hrp',
+        id: 'respect-bienveillance',
         title: 'Respect, Comportement & Propos interdits',
         shortDesc: 'Tolérance zéro envers la toxicité, le harcèlement et les propos discriminatoires.',
         details:
-          'Nocturna Roleplay est un espace de jeu convivial. Les insultes gratuites hors RP, le harcèlement ciblé, les propos racistes, homophobes, sexistes ou antisémites — même sous couvert d’un personnage — sont strictement bannis en jeu comme sur Discord.',
+          'Nocturna est une communauté dédiée aux passionnés d’horreur. L’effroi reste dans nos histoires : les insultes gratuites, le harcèlement ciblé, les menaces réelles et tout propos raciste, homophobe ou sexiste sont strictement bannis.',
         allowedExample:
-          'Une rivalité verbale crédible entre deux factions sans attaques personnelles envers le joueur derrière l’écran.',
+          'Débattre avec passion d’un film ou d’une théorie paranormale tout en respectant l’avis des autres membres.',
         forbiddenExample:
-          'Insulter un joueur en message privé Discord après une scène perdue, ou tenir des propos haineux en vocal.',
-        sanction: 'Sanction prévue : Ban temporaire 7 jours à Ban définitif immédiat sans préavis.',
+          'Insulter ou harceler un membre parce que son histoire ou son vote ne vous convient pas.',
+        sanction: 'Sanction prévue : Suspension temporaire 7 jours à bannissement définitif immédiat.',
       },
       {
-        id: 'micro-audio',
-        title: 'Qualité du microphone & Communication vocale',
-        shortDesc: 'Un microphone fonctionnel, audible et configuré sans bruits parasites est obligatoire.',
+        id: 'urbex-securite',
+        title: 'Urbex responsable & Sécurité réelle',
+        shortDesc: 'Aucune incitation à l’intrusion dangereuse ni diffusion d’adresses privées.',
         details:
-          'Le jeu de rôle repose sur l’échange vocal. Tous les joueurs doivent utiliser un micro clair (Push-to-Talk fortement recommandé) et bannir les modificateurs de voix abusifs, musiques saturées ou bruits de fond permanents.',
+          'Dans #horreur-observations ou #medias-horreur, il est interdit de publier des coordonnées précises de lieux privés dangereux, de propriétés habitées ou d’encourager des défis mettant des personnes en danger réel.',
         allowedExample:
-          'Utiliser un égaliseur léger et réaliste pour simuler un appel téléphonique ou une radio de service.',
+          'Raconter un souvenir d’exploration ou partager des photos d’ambiance sans divulguer d’adresse précise.',
         forbiddenExample:
-          'Diffuser des mèmes sonores à plein volume dans un lieu public ou parler avec un écho rendant les scènes impossibles.',
-        exceptions:
-          'Un joueur temporairement muet pour raison technique peut jouer en /me le temps d’une courte résolution.',
-        sanction: 'Sanction prévue : Avertissement verbal et mise en sourdine jusqu’à résolution technique.',
+          'Publier l’adresse exacte d’un bâtiment privé ou inciter d’autres membres à s’y introduire de nuit.',
+        sanction: 'Sanction prévue : Suppression immédiate du message et Warn grave à Suspension.',
       },
       {
-        id: 'deco-scene',
-        title: 'Déconnexion en scène (Combat Log)',
-        shortDesc: 'Interdiction de quitter le serveur volontairement pour fuir une interaction ou une arrestation.',
+        id: 'contenus-choquants',
+        title: 'Limites sur la violence réelle & Contenus interdits',
+        shortDesc: 'Fiction horrifique autorisée, mais aucun gore réel, contenu illégal ou NSFW explicite.',
         details:
-          'Toute scène entamée doit être menée jusqu’à son terme. Se déconnecter pendant un braquage, une course-poursuite, un contrôle de police ou un coma constitue une infraction majeure.',
+          'Nocturna célèbre l’horreur fictive (paranormal, psychologique, slasher, liminal, found footage). Toute image ou vidéo de violence réelle, d’automutilation, de cruauté animale ou contenu sexuellement explicite est strictement proscrite.',
         allowedExample:
-          'En cas de crash réseau réel, prévenir immédiatement dans le salon d’assistance Discord et se reconnecter pour reprendre la scène avec les participants.',
+          'Discuter d’effets spéciaux de cinéma d’horreur ou publier une illustration d’ambiance sombre fictive.',
         forbiddenExample:
-          'Fermer le jeu (Alt+F4) au moment d’être menotté ou juste avant d’être fouillé pour conserver son inventaire.',
-        exceptions:
-          'Crash matériel avéré avec retour rapide sous 5 à 10 minutes et reprise fidèle de la situation.',
-        sanction: 'Sanction prévue : Ban temporaire 3 à 14 jours et saisie / suppression du matériel conservé.',
+          'Partager des vidéos d’accidents réels, de maltraitance ou tout contenu illégal ou sexuellement explicite.',
+        sanction: 'Sanction prévue : Suppression immédiate et bannissement définitif sans préavis.',
       },
       {
-        id: 'bugs-triche',
-        title: 'Exploitation de bugs, Duplication & Triche',
-        shortDesc: 'Tout logiciel tiers, macro avantageuse ou exploitation de faille entraîne une exclusion.',
+        id: 'vie-privee',
+        title: 'Protection de la vie privée (Doxxing interdit)',
+        shortDesc: 'Ne divulguez jamais d’informations personnelles sur un membre ou un tiers.',
         details:
-          'Les logiciels de triche (aimbot, wallhack, mod menus), macros de farm automatisé et exploitations de failles économiques (duplication d’argent ou d’objets) détruisent l’équité du serveur. Tout bug découvert doit être signalé au staff.',
+          'Publier le nom réel, l’adresse, le numéro de téléphone ou des captures privées d’un autre utilisateur sans son consentement est une infraction critique.',
         allowedExample:
-          'Ouvrir un ticket Discord avec preuve vidéo lorsqu’une anomalie de duplication ou de collision apparaît.',
+          'Mentionner uniquement le pseudonyme affiché sur Nocturna lors d’une conversation.',
         forbiddenExample:
-          'Traverser des murs via une emote, dupliquer des objets dans un coffre ou utiliser un crosshair externe / pack graphique supprimant la nuit et les buissons.',
-        sanction: 'Sanction prévue : Ban définitif irrévocable (avec réinitialisation complète du compte).',
-      },
-      {
-        id: 'coherence-discord',
-        title: 'Séparation RP / HRP & Cohérence du personnage',
-        shortDesc: 'Ne jamais régler de litiges en scène et garder un profil RP crédible.',
-        details:
-          'Il est interdit de briser l’immersion en parlant de règles, de tickets ou de touches clavier en vocal en jeu (« parler HRP »). En cas de litige, terminez la scène au mieux puis ouvrez un ticket avec un enregistrement vidéo.',
-        allowedExample:
-          'Utiliser discrètement des expressions RP adaptées (« j’ai un mal de tête » pour signaler un bug mineur d’affichage) ou contacter le staff après la scène.',
-        forbiddenExample:
-          'Crier « Je vais appeler un admin, tu fais du ForceRP ! » en plein milieu d’une prise d’otage.',
-        sanction: 'Sanction prévue : Avertissement verbal à Warn.',
+          'Divulguer l’identité civile, la ville ou l’e-mail privé d’un membre dans un salon ou un commentaire.',
+        sanction: 'Sanction prévue : Bannissement définitif immédiat.',
       },
     ],
   },
   {
-    id: 'reglement-legal',
+    id: 'salons-et-canaux',
     index: '03',
-    title: 'Règlement Légal',
-    subtitle: 'Fonctionnement des services publics, de la justice et des entreprises civiles.',
+    title: 'Usage des Salons & Fermeture',
+    subtitle: 'Organisation des salons dédiés horreur, communauté et modération d’accès.',
     rules: [
       {
-        id: 'lspd-procedures',
-        title: 'Forces de l’ordre (LSPD) & Proportionnalité',
-        shortDesc: 'Respect des procédures légales, droits Miranda et usage gradué de la force.',
+        id: 'bon-salon',
+        title: 'Respect du thème de chaque salon',
+        shortDesc: 'Publiez dans le salon horreur ou communautaire adapté à votre sujet.',
         details:
-          'Les agents doivent incarner des policiers professionnels. La lecture des droits, l’identification des suspects, la proportionnalité de la riposte et le respect du code pénal de Nocturna Roleplay sont obligatoires lors de chaque interpellation.',
+          'Utilisez #horreur-survie pour les scénarios à choix multiples, #horreur-histoires pour vos récits et creepypastas, #horreur-observations pour vos anomalies/lieux insolites, #horreur-theories pour vos enquêtes et #general pour discuter librement.',
         allowedExample:
-          'Privilégier le dialogue, l’usage du taser ou le barrage routier avant d’ouvrir le feu sur un suspect non armé.',
+          'Poster un scénario interactif avec 3 options de choix dans #horreur-survie.',
         forbiddenExample:
-          'Tirer à vue sur un véhicule en fuite qui n’a montré aucune arme ni mis de vies en danger immédiat, ou placer un suspect en cellule sans procès-verbal.',
-        exceptions:
-          'En situation de menace mortelle avérée (arme pointée sur un agent ou un otage), le tir létal immédiat est autorisé.',
-        sanction: 'Sanction prévue : Sanction hiérarchique interne à Warn / Licenciement RP (Ban temporaire si abus grave de pouvoirs).',
+          'Inonder #horreur-theories avec des discussions hors-sujet qui relèvent du salon #general.',
+        sanction: 'Sanction prévue : Rappel à l’ordre ou déplacement/suppression du fil.',
       },
       {
-        id: 'ems-secours',
-        title: 'Services Médicaux (EMS) & Neutralité absolue',
-        shortDesc: 'Priorité aux soins vitaux et stricte impartialité envers toutes les factions.',
+        id: 'salons-fermes',
+        title: 'Fermeture et réouverture d’un salon',
+        shortDesc: 'Certains rôles autorisés peuvent fermer temporairement un salon pour maintenance ou modération.',
         details:
-          'Les médecins ont pour mission exclusive de sauver des vies. Ils ne peuvent pas prendre part aux fusillades, dissimuler des armes illégales dans leurs ambulances ni refuser de soigner un citoyen pour des motifs personnels.',
+          'Lorsqu’un membre du staff doté de la permission ferme un salon, les publications, réponses et votes y sont suspendus jusqu’à sa réouverture. Merci de respecter les consignes affichées sans contourner le verrouillage dans un autre salon.',
         allowedExample:
-          'Sécuriser le périmètre avec la LSPD, stabiliser les blessés sur place puis procéder aux examens complets à l’hôpital.',
+          'Consulter la raison de fermeture affichée dans l’en-tête du salon et attendre sa réouverture ou contacter un staff par ticket.',
         forbiddenExample:
-          'Réanimer des joueurs en plein échange de tirs actif sans attendre la fin du danger, ou utiliser un véhicule EMS pour transporter de la drogue.',
-        exceptions:
-          'Un médecin pris sous la menace peut obtempérer sous FearRP pour sa propre survie avant de signaler l’incident.',
-        sanction: 'Sanction prévue : Warn à Radiation définitive du corps médical (Ban temporaire si complicité illégale en service).',
+          'Transférer volontairement un débat houleux dans un autre salon ouvert alors que le salon initial vient d’être fermé par la modération.',
+        sanction: 'Sanction prévue : Warn en cas de contournement délibéré d’un salon fermé.',
       },
       {
-        id: 'corruption-services',
-        title: 'Intégrité & Dossier de corruption',
-        shortDesc: 'La corruption des agents publics est strictement encadrée et soumise à validation.',
+        id: 'liens-externes',
+        title: 'Liens externes & Sécurité des fichiers',
+        shortDesc: 'Partagez uniquement des liens fiables (pas de liens suspects ou malveillants).',
         details:
-          'Aucun membre de la LSPD, des EMS ou du Gouvernement ne peut vendre d’armes de service, effacer de casiers judiciaires ou divulguer des enquêtes sensibles sans un dossier narratif validé au préalable par l’Administration.',
+          'Tout lien raccourci opaque, exécutable ou site frauduleux visant à tromper les membres entraîne un retrait immédiat.',
         allowedExample:
-          'Déposer un dossier écrit détaillant les motivations RP de votre personnage auprès de la direction avant toute action ambiguë.',
+          'Citer le titre d’une œuvre ou un lien fiable reconnu.',
         forbiddenExample:
-          'Vider l’armurerie du commissariat au profit d’un gang ou revendre des kits médicaux de service au marché noir.',
-        sanction: 'Sanction prévue : Ban temporaire 7 jours à Ban définitif et suppression complète des biens concernés.',
-      },
-      {
-        id: 'entreprises-civiles',
-        title: 'Entreprises, Commerces & Concurrence loyale',
-        shortDesc: 'Gestion réaliste des sociétés, fiches de paie et partenariats commerciaux.',
-        details:
-          'Les patrons d’entreprise (garages, restaurants, médias, sécurité privée) doivent maintenir une activité régulière, respecter la grille salariale et facturer leurs prestations via les outils officiels du serveur.',
-        allowedExample:
-          'Organiser des campagnes promotionnelles en ville, recruter des apprentis et négocier des contrats d’entretien avec l’État.',
-        forbiddenExample:
-          'Utiliser une entreprise uniquement pour blanchir de l’argent ou détourner l’intégralité de la trésorerie avant de fermer boutique.',
-        sanction: 'Sanction prévue : Retrait de la gérance de l’entreprise à Warn / Ban temporaire en cas de fraude massive.',
+          'Partager un lien raccourci inconnu promettant un fichier téléchargeable suspect.',
+        sanction: 'Sanction prévue : Warn lourd à Bannissement définitif selon le risque.',
       },
     ],
   },
   {
-    id: 'reglement-illegal',
+    id: 'moderation-tickets',
     index: '04',
-    title: 'Règlement Illégal',
-    subtitle: 'Organisation criminelle, braquages, prises d’otages et zones sensibles.',
+    title: 'Modération, Candidatures & Tickets',
+    subtitle: 'Fonctionnement du support, recrutement staff et contestation des sanctions.',
     rules: [
       {
-        id: 'effectifs-factions',
-        title: 'Effectifs des groupes & Création de faction',
-        shortDesc: 'Limites de membres en scène et obligation d’identité visuelle cohérente.',
+        id: 'tickets-support',
+        title: 'Utilisation loyale des tickets support',
+        shortDesc: 'Ouvrez un ticket clair avec preuves si vous signalez un abus ou un bug.',
         details:
-          'Les groupes criminels reconnus (gangs, cartels, mafias) doivent respecter le plafond d’effectif défini par leur palier. Sur une même scène offensive (braquage ou règlement de comptes), il est interdit de dépasser 6 membres engagés simultanément (sauf convoi autorisé).',
+          'Les tickets sont traités par notre équipe bénévole. Décrivez votre demande calmement, évitez d’ouvrir plusieurs tickets pour le même sujet et respectez les délais de réponse.',
         allowedExample:
-          'Monter une opération structurée à 5 membres avec guetteurs, chauffeur et négociateur clairement identifiés.',
+          'Ouvrir un ticket en précisant le salon, le pseudo concerné et une description claire de l’incident.',
         forbiddenExample:
-          'Appeler 15 personnes issues de trois groupes différents pour saturer une supérette ou tendre une embuscade à une patrouille isolée.',
-        exceptions:
-          'Les guerres de territoire officielles validées par le pôle illégal disposent d’un plafond spécifique communiqué aux chefs.',
-        sanction: 'Sanction prévue : Annulation de scène et Warn collectif aux responsables du groupe.',
+          'Ouvrir cinq tickets à la suite pour forcer une réponse immédiate sur un détail mineur.',
+        sanction: 'Sanction prévue : Fermeture du ticket ou Warn en cas d’abus manifeste.',
       },
       {
-        id: 'braquages-equilibre',
-        title: 'Braquages (Supérettes, Banques & Bijouteries)',
-        shortDesc: 'Respect des effectifs LSPD requis, du temps de négociation et de la cohérence du loot.',
+        id: 'candidatures-equipe',
+        title: 'Sincérité des candidatures staff',
+        shortDesc: 'Rédigez vos réponses vous-même avec honnêteté.',
         details:
-          'Chaque type de braquage exige un nombre minimal de policiers en service ainsi qu’une véritable phase de négociation. Le « braquage éclair » visant uniquement à récupérer le coffre et fuir en 30 secondes sans interaction est interdit.',
+          'Les candidatures copiées ou générées sans réflexion personnelle sont refusées. Respectez le délai de carence entre deux candidatures pour un même poste.',
         allowedExample:
-          'Prendre position dans une banque, ouvrir un dialogue radio ou face à face avec le négociateur LSPD et exiger un passage libre en échange de la sécurité des otages.',
+          'Présenter vos véritables motivations et votre façon d’animer ou modérer des salons d’horreur.',
         forbiddenExample:
-          'Lancer deux braquages majeurs simultanément pour diviser la police, ou abattre les agents dès leur arrivée sans sommation.',
-        sanction: 'Sanction prévue : Warn à Ban temporaire 48h et confiscation totale du butin.',
+          'Recopier exactement la candidature d’un autre membre.',
+        sanction: 'Sanction prévue : Refus immédiat du dossier.',
       },
       {
-        id: 'prises-otages',
-        title: 'Prises d’otages & Rançons',
-        shortDesc: 'Interdiction des faux otages (complices) et respect des plafonds de rançon.',
+        id: 'contestation-sanctions',
+        title: 'Contestation & Impartialité du staff',
+        shortDesc: 'Toute sanction peut être contestée de manière argumentée dans votre compte.',
         details:
-          'L’otage doit être un citoyen neutre ou un rival capturé dans un cadre RP crédible — jamais un ami ou membre de votre groupe jouant la comédie. La vie d’un otage coopératif doit être préservée tant que les exigences raisonnables sont discutées.',
+          'Si vous estimez qu’un avertissement ou une suspension est injustifié, utilisez l’outil de contestation dédié dans « Statut du compte ». Tout abus d’autorité d’un membre du staff doit être signalé à la Direction.',
         allowedExample:
-          'Capturer un employé sur le lieu du braquage, l’installer à l’abri des tirs et demander un accès libre ou une rançon modérée par tête.',
+          'Rédiger une contestation calme et factuelle depuis votre compte membre.',
         forbiddenExample:
-          'Demander un membre de votre gang de faire semblant d’être otage, kidnapper un policier sans motif majeur ou exécuter l’otage après avoir obtenu la fuite.',
-        exceptions:
-          'Si les forces d’intervention lancent un assaut létal malgré des négociations en cours, la protection de l’otage relève de leur responsabilité.',
-        sanction: 'Sanction prévue : Warn lourd à Ban temporaire 7 jours (pour faux otage ou exécution gratuite).',
-      },
-      {
-        id: 'alliances-guerres',
-        title: 'Alliances, Guerres de territoire & Loyauté',
-        shortDesc: 'Les alliances armées permanentes sont interdites sans validation du pôle illégal.',
-        details:
-          'Deux organisations peuvent conclure des accords commerciaux ponctuels (achat d’armes, partage de zone), mais ne peuvent pas fusionner leurs effectifs lors d’attaques contre un troisième groupe ou contre la LSPD.',
-        allowedExample:
-          'Acheter une cargaison à un cartel voisin dans un lieu neutre et repartir chacun de son côté.',
-        forbiddenExample:
-          'Former une coalition de trois gangs pour nettoyer la carte ou enchaîner les attaques de QG sans déclaration préalable.',
-        sanction: 'Sanction prévue : Warn de faction à dissolution du groupe et Ban temporaire 3 à 7 jours.',
-      },
-      {
-        id: 'zones-risques',
-        title: 'Zones à risques & Points illégaux',
-        shortDesc: 'Les zones de récolte et de traitement sont des zones de tension, pas des zones de FreeKill.',
-        details:
-          'Croiser un concurrent sur un point de récolte ou de blanchiment autorise le racket, l’intimidation ou le contrôle de zone, mais l’interaction verbale reste obligatoire avant tout coup de feu.',
-        allowedExample:
-          'Braquer un récolteur isolé, lui imposer de vider son sac ou de quitter le secteur sous menace armée.',
-        forbiddenExample:
-          'Sniper à 300 mètres toute personne s’approchant d’un champ illégal sans aucune prise de contact.',
-        sanction: 'Sanction prévue : Warn à Ban temporaire 3 jours pour RDM en zone sensible.',
-      },
-    ],
-  },
-  {
-    id: 'zones-safe-vehicules',
-    index: '05',
-    title: 'Zones Safe & Règles Véhicules',
-    subtitle: 'Périmètres protégés, conduite réaliste, manœuvres PIT et respect des véhicules.',
-    rules: [
-      {
-        id: 'zones-safe',
-        title: 'Zones Safe (Hôpitaux, Commissariats, Mairie)',
-        shortDesc: 'Aucune agression, vol de véhicule ou enlèvement n’est toléré dans les zones protégées.',
-        details:
-          'Les abords immédiats des hôpitaux (Pillbox), commissariats centraux, tribunaux, concessions automobiles et zones d’apparition des nouveaux arrivants sont des Zones Safe. Il est formellement interdit d’y déclencher une fusillade, d’y braquer un joueur ou d’y voler un véhicule.',
-        allowedExample:
-          'Déposer un collègue blessé devant l’entrée des urgences, garer proprement son véhicule et échanger calmement avec le personnel.',
-        forbiddenExample:
-          'Attendre la sortie d’un joueur devant l’hôpital pour le kidnapper, ou se réfugier volontairement au commissariat pour échapper à une scène illégale déjà engagée (« Safe Abuse »).',
-        exceptions:
-          'Si une course-poursuite débute à l’extérieur et que le fuyard entre en Zone Safe, la scène continue brièvement jusqu’à neutralisation ou fuite.',
-        sanction: 'Sanction prévue : Warn immédiat à Ban temporaire 3 à 7 jours (également applicable en cas de Safe Abuse).',
-      },
-      {
-        id: 'conduite-realiste',
-        title: 'Conduite réaliste & Cohérence tout-terrain',
-        shortDesc: 'Adapter sa conduite au type de véhicule et au revêtement de la route.',
-        details:
-          'Les sauts de tremplins irréalistes, les passages sur rails en berline basse et l’escalade de falaises en moto de route sont interdits. Chaque véhicule doit circuler sur un terrain adapté à sa garde au sol et à ses suspensions.',
-        allowedExample:
-          'Emprunter les sentiers de terre en SUV, pick-up 4x4 ou moto cross à allure maîtrisée.',
-        forbiddenExample:
-          'Utiliser les rochers en bordure d’autoroute comme rampe pour s’envoler au-dessus d’un barrage policier.',
-        sanction: 'Sanction prévue : Avertissement verbal à Warn.',
-      },
-      {
-        id: 'regles-pit',
-        title: 'Manœuvres PIT & Courses-poursuites',
-        shortDesc: 'Encadrement strict des contacts volontaires en poursuite (vitesse et gabarit).',
-        details:
-          'La manœuvre PIT (pousser l’aile arrière pour faire partir un véhicule en tête-à-queue) est réservée à la LSPD après autorisation de poursuite prolongée, à une vitesse maximale de 110 km/h et sur une zone dégagée (hors ponts, falaises et tunnels étroits). Un véhicule léger ne peut jamais percuter un camion lourd ou un fourgon blindé.',
-        allowedExample:
-          'Effectuer un léger contact sur le quart arrière droit à 90 km/h sur une avenue large après 5 minutes de refus d’obtempérer.',
-        forbiddenExample:
-          'Percuter frontalement un fuyard à 220 km/h (« Ramming »), pousser une moto en pleine vitesse ou envoyer un véhicule dans l’océan.',
-        exceptions:
-          'Un barrage fixe complet avec gyrophares et cônes reste autorisé si l’axe laisse une visibilité suffisante pour freiner.',
-        sanction: 'Sanction prévue : Warn à Ban temporaire 48h (pour Ramming ou PIT dangereux non conforme).',
-      },
-      {
-        id: 'vols-depannage',
-        title: 'Vol de véhicules & Véhicules de service',
-        shortDesc: 'Interdiction de voler sans scène les véhicules EMS, LSPD et dépannage.',
-        details:
-          'Les véhicules des services publics (ambulances, patrouilles LSPD, dépanneuses en intervention) sont protégés contre le vol gratuit. Même pour un véhicule civil, le vol doit avoir une utilité RP claire et ne jamais viser à détruire ou jeter le bien à l’eau par pure malice.',
-        allowedExample:
-          'Crocheter un véhicule garé dans un quartier industriel pour fuir discrètement après un braquage.',
-        forbiddenExample:
-          'Voler une ambulance stationnée devant l’hôpital pour faire des tours de ville ou noyer la voiture d’un joueur sans raison.',
-        exceptions:
-          'Fuite ultime de survie avec un véhicule de patrouille laissé ouvert uniquement si aucun autre moyen n’existe et sur très courte distance.',
-        sanction: 'Sanction prévue : Warn à Ban temporaire 24h à 72h.',
+          'Insulter l’équipe dans les salons publics pour protester contre un avertissement.',
+        sanction: 'Sanction prévue : Révision impartiale par un administrateur ou la Direction.',
       },
     ],
   },

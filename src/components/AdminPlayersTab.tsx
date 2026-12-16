@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
+  Award,
   Ban,
   CheckCircle2,
   ChevronDown,
@@ -24,6 +25,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '../lib/api';
+import {
+  BADGE_COLOR_META,
+  BADGE_MODE_META,
+  BadgeIcon,
+  formatBadgeAwardSource,
+} from './BadgeVisual';
 import { StyledRoleText } from './StyledRoleText';
 import type {
   AccountStandingStatus,
@@ -38,7 +45,7 @@ interface AdminPlayersTabProps {
   onSummaryChanged?: () => void;
 }
 
-type PlayerDetailSubTab = 'settings' | 'warnings' | 'suspension' | 'notes' | 'email';
+type PlayerDetailSubTab = 'settings' | 'badges' | 'warnings' | 'suspension' | 'notes' | 'email';
 
 function formatDate(dateStr?: string | null) {
   if (!dateStr) return '';
@@ -159,6 +166,12 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
   const [addingNote, setAddingNote] = useState(false);
   const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null);
 
+  // Manual badges state
+  const [grantBadgeId, setGrantBadgeId] = useState<number | ''>('');
+  const [grantBadgeNote, setGrantBadgeNote] = useState('');
+  const [grantingBadge, setGrantingBadge] = useState(false);
+  const [revokingBadgeId, setRevokingBadgeId] = useState<number | null>(null);
+
   const loadPlayers = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -206,6 +219,8 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
     setWarnAppealReplies({});
     setSuspensionAppealReply('');
     setNoteInput('');
+    setGrantBadgeId('');
+    setGrantBadgeNote('');
 
     let cancelled = false;
     setLoadingDetail(true);
@@ -569,6 +584,53 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
     }
   };
 
+  const handleGrantPlayerBadge = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPlayer || !grantBadgeId) return;
+    setError(null);
+    setSuccess(null);
+    setGrantingBadge(true);
+    try {
+      const res = await apiFetch<
+        AdminPlayersPayload & { message: string; detail?: AdminPlayerDetailPayload | null }
+      >(`/api/admin/players/${selectedPlayer.id}/badges`, {
+        method: 'POST',
+        token,
+        body: {
+          badge_id: Number(grantBadgeId),
+          note: grantBadgeNote.trim(),
+        },
+      });
+      applyMutationPayload(res);
+      setGrantBadgeId('');
+      setGrantBadgeNote('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible d'attribuer ce badge.");
+    } finally {
+      setGrantingBadge(false);
+    }
+  };
+
+  const handleRevokePlayerBadge = async (badgeId: number) => {
+    if (!selectedPlayer) return;
+    setError(null);
+    setSuccess(null);
+    setRevokingBadgeId(badgeId);
+    try {
+      const res = await apiFetch<
+        AdminPlayersPayload & { message: string; detail?: AdminPlayerDetailPayload | null }
+      >(`/api/admin/players/${selectedPlayer.id}/badges/${badgeId}`, {
+        method: 'DELETE',
+        token,
+      });
+      applyMutationPayload(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible de retirer ce badge.');
+    } finally {
+      setRevokingBadgeId(null);
+    }
+  };
+
   const suspendedCount = players.filter((p) => p.is_suspended).length;
   const warnedCount = players.filter((p) => p.active_warnings_count > 0).length;
   const pendingAppealsTotal = players.reduce(
@@ -578,6 +640,9 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
   const activePlayer = detail?.player ?? selectedPlayer;
   const warnings = detail?.warnings ?? [];
   const staffNotes = detail?.notes ?? [];
+  const playerBadges = detail?.badges ?? [];
+  const earnedPlayerBadges = playerBadges.filter((b) => b.earned);
+  const unownedPlayerBadges = playerBadges.filter((b) => !b.earned);
 
   return (
     <div className="space-y-5">
@@ -754,6 +819,12 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
                     html={activePlayer.role_name_html}
                   />
                 </span>
+                {activePlayer.two_factor_enabled && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <ShieldCheck className="w-3 h-3" />
+                    2FA e-mail active
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[#a1a1aa]">
                 Compte #{activePlayer.id} · {activePlayer.email} · Inscrit le{' '}
@@ -835,7 +906,9 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-rose-300 inline-flex items-center gap-1.5">
                         <AlertOctagon className="w-4 h-4" />
-                        Compte suspendu
+                        {activePlayer.self_suspended
+                          ? 'Compte mis en pause (auto-suspendu par le joueur)'
+                          : 'Compte suspendu'}
                       </span>
                       <span className="text-[#a1a1aa]">
                         {activePlayer.suspended_until
@@ -1035,6 +1108,27 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
               }`}
             >
               Paramètres du compte
+            </button>
+            <button
+              type="button"
+              onClick={() => setDetailTab('badges')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                detailTab === 'badges'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Award className="w-3.5 h-3.5" />
+              Badges
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                  detailTab === 'badges'
+                    ? 'bg-[#050507]/20 text-[#050507]'
+                    : 'bg-zinc-800 text-[#e4e4e7]'
+                }`}
+              >
+                {activePlayer.badges_count ?? earnedPlayerBadges.length}
+              </span>
             </button>
             <button
               type="button"
@@ -1722,6 +1816,136 @@ export function AdminPlayersTab({ token, onSummaryChanged }: AdminPlayersTabProp
                 </button>
               </div>
             </form>
+          )}
+
+          {/* Sub-tab 6: Player Badges Manual Assignment & Revocation */}
+          {detailTab === 'badges' && (
+            <div className="space-y-4 pt-1">
+              <p className="text-xs text-[#a1a1aa]">
+                Attribuez manuellement un badge à <span className="text-white">{activePlayer.pseudo}</span>{' '}
+                ou retirez un badge existant. Les badges automatiques configurés s’appliquent aussi
+                d’eux-mêmes si les conditions sont remplies.
+              </p>
+
+              <form
+                onSubmit={handleGrantPlayerBadge}
+                className="rounded-xl border border-[#1f1f26] bg-[#050507] p-4 space-y-3"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                      Choisir un badge à attribuer *
+                    </label>
+                    <select
+                      value={grantBadgeId}
+                      onChange={(e) =>
+                        setGrantBadgeId(e.target.value ? Number(e.target.value) : '')
+                      }
+                      disabled={unownedPlayerBadges.length === 0}
+                      className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-3 py-2 text-xs text-white focus:border-amber-600 focus:outline-none disabled:opacity-50 cursor-pointer"
+                    >
+                      <option value="">
+                        {unownedPlayerBadges.length === 0
+                          ? 'Ce joueur possède déjà tous les badges'
+                          : 'Sélectionner un badge...'}
+                      </option>
+                      {unownedPlayerBadges.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({BADGE_MODE_META[b.attribution_mode].shortLabel}
+                          {!b.is_active ? ' — Désactivé' : ''})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-medium text-[#a1a1aa]">
+                      Motif / note staff (optionnel)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={240}
+                      value={grantBadgeNote}
+                      onChange={(e) => setGrantBadgeNote(e.target.value)}
+                      placeholder="Ex : Implication remarquée lors de l'événement..."
+                      className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-3 py-2 text-xs text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={grantingBadge || !grantBadgeId}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {grantingBadge ? 'Attribution...' : 'Attribuer ce badge manuellement'}
+                  </button>
+                </div>
+              </form>
+
+              {loadingDetail ? (
+                <p className="text-xs text-[#71717a]">Chargement des badges...</p>
+              ) : earnedPlayerBadges.length === 0 ? (
+                <p className="text-xs text-[#71717a]">
+                  Ce joueur ne possède encore aucun badge.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {earnedPlayerBadges.map((badge) => {
+                    const palette = BADGE_COLOR_META[badge.color] || BADGE_COLOR_META.amber;
+                    return (
+                      <div
+                        key={badge.id}
+                        className="rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-3 flex items-start justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${palette.iconBoxClass}`}
+                          >
+                            <BadgeIcon icon={badge.icon} className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-bold text-white">{badge.name}</span>
+                              {!badge.is_active && (
+                                <span className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] text-[#71717a]">
+                                  Désactivé
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#a1a1aa]">
+                              {formatBadgeAwardSource(badge.awarded_source)}
+                              {badge.awarded_by_name ? ` · par ${badge.awarded_by_name}` : ''}
+                            </p>
+                            {badge.award_note && (
+                              <p className="text-[11px] text-[#71717a] italic">
+                                « {badge.award_note} »
+                              </p>
+                            )}
+                            {badge.awarded_at && (
+                              <p className="text-[10px] text-[#71717a] tabular-nums">
+                                Obtenu le {formatDate(badge.awarded_at)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={revokingBadgeId === badge.id}
+                          onClick={() => handleRevokePlayerBadge(badge.id)}
+                          className="rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-300 disabled:opacity-50 shrink-0 cursor-pointer"
+                        >
+                          Retirer
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}

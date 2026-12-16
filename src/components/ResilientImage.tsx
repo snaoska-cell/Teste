@@ -12,7 +12,7 @@ export function ResilientImage({
   src,
   alt,
   className = '',
-  fallbackLabel = 'Nocturna Roleplay',
+  fallbackLabel = 'Nocturna',
 }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);
 

@@ -20,9 +20,9 @@ export function TicketsPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-12">
-      <div className="max-w-2xl space-y-3 pb-8 border-b border-[#1f1f26]">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
-          Support Nocturna Roleplay
+      <div className="max-w-2xl space-y-3 pb-8 border-b border-white/[0.08]">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
+          Support Nocturna
         </p>
         <h1
           className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white"
@@ -30,9 +30,9 @@ export function TicketsPage({
         >
           Nous contacter par ticket
         </h1>
-        <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
+        <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
           Toutes vos demandes d’assistance, signalements ou questions s’ouvrent directement depuis
-          l’onglet « Mes tickets » de votre Espace Joueur pour un suivi rapide et centralisé.
+          l’onglet « Mes tickets » de votre Espace Membre pour un suivi rapide et centralisé.
         </p>
       </div>
 
@@ -62,7 +62,7 @@ export function TicketsPage({
                 <span className="font-mono text-xs font-semibold text-[#d97706] tabular-nums mt-0.5">
                   01.
                 </span>
-                <span>Connectez-vous ou créez votre compte dans l’Espace Joueur.</span>
+                <span>Connectez-vous ou créez votre compte dans l’Espace Membre.</span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="font-mono text-xs font-semibold text-[#d97706] tabular-nums mt-0.5">
@@ -97,19 +97,19 @@ export function TicketsPage({
                 Ouvrir un ticket dans votre compte
               </h2>
               <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
-                Les tickets s’ouvrent et se gèrent exclusivement depuis votre Espace Joueur.
+                Les tickets s’ouvrent et se gèrent exclusivement depuis votre Espace Membre.
                 Accédez directement à votre onglet « Mes tickets » pour créer une nouvelle demande ou
                 suivre les échanges avec le staff.
               </p>
             </div>
           ) : (
             <div className="relative space-y-3">
-              <p className="text-xs font-semibold text-[#d97706]">Espace Joueur requis</p>
+              <p className="text-xs font-semibold text-[#d97706]">Espace Membre requis</p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
                 Connectez-vous pour ouvrir un ticket
               </h2>
               <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
-                Les tickets sont rattachés à votre compte Nocturna Roleplay. Connectez-vous ou
+                Les tickets sont rattachés à votre compte Nocturna. Connectez-vous ou
                 inscrivez-vous pour accéder à l’onglet « Mes tickets » et contacter notre équipe.
               </p>
             </div>
@@ -134,7 +134,7 @@ export function TicketsPage({
             <button
               type="button"
               onClick={handleGoToAccountTickets}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-6 py-3 text-sm font-semibold text-[#050507] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-colors duration-150 cursor-pointer"
+              className="btn-primary-amber inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold cursor-pointer"
             >
               {user ? 'Accéder à « Mes tickets »' : 'Se connecter pour ouvrir un ticket'}
               <ArrowRight className="w-4 h-4" />

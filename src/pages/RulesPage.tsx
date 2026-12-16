@@ -122,22 +122,22 @@ export function RulesPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-10">
       {/* Page Header & Search Bar */}
-      <div className="space-y-6 pb-8 border-b border-[#1f1f26]">
+      <div className="space-y-6 pb-8 border-b border-white/[0.08]">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
-              La Bible RP · Nocturna Roleplay
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
+              Charte Communautaire · Nocturna
             </p>
             <h1
               className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white"
               style={{ textWrap: 'balance' }}
             >
-              Règlement officiel du serveur
+              Charte officielle des salons horreur
             </h1>
-            <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
-              Prenez connaissance de l’ensemble des règles de jeu de rôle, procédures et sanctions
-              applicables sur Nocturna Roleplay. Sélectionnez une catégorie ou cliquez sur une règle
-              pour afficher ses détails.
+            <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
+              Prenez connaissance des règles de publication, d’avertissement spoilers, de participation
+              aux choix multiples et de modération sur Nocturna. Sélectionnez une catégorie ou cliquez
+              sur une règle pour afficher ses détails.
             </p>
           </div>
 
@@ -145,14 +145,14 @@ export function RulesPage() {
             <button
               type="button"
               onClick={expandAllVisible}
-              className="rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-4 py-2 text-xs font-medium text-[#e4e4e7] hover:border-amber-700/45 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="btn-obsidian rounded-xl px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
             >
               Tout déplier
             </button>
             <button
               type="button"
               onClick={collapseAllVisible}
-              className="rounded-xl border border-[#1f1f26] bg-[#0c0c0f] px-4 py-2 text-xs font-medium text-[#e4e4e7] hover:border-amber-700/45 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="btn-obsidian rounded-xl px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
             >
               Tout replier
             </button>
@@ -167,15 +167,15 @@ export function RulesPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher dans toutes les sections (ex : FearRP, Metagaming, LSPD, PIT)..."
-              aria-label="Rechercher dans le règlement"
-              className="w-full rounded-xl border border-[#1f1f26] bg-[#0c0c0f] pl-10 pr-10 py-3 text-sm text-white placeholder:text-neutral-500 focus:border-amber-600 focus:outline-none transition-colors"
+              placeholder="Rechercher dans toutes les sections (ex : Spoilers, Urbex, Choix multiples, Salons)..."
+              aria-label="Rechercher dans la charte"
+              className="w-full rounded-xl border border-white/[0.09] bg-[#0c0d12] pl-10 pr-10 py-3 text-sm text-white placeholder:text-zinc-500 focus:border-amber-500/70 focus:outline-none transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-400 hover:text-white cursor-pointer"
                 aria-label="Effacer la recherche"
               >
                 <X className="w-4 h-4" />
@@ -183,7 +183,7 @@ export function RulesPage() {
             )}
           </div>
 
-          <div className="text-xs text-[#a1a1aa] tabular-nums">
+          <div className="text-xs text-zinc-400 tabular-nums">
             {normalizedQuery
               ? `${totalVisibleRules} ${totalVisibleRules > 1 ? 'résultats trouvés' : 'résultat trouvé'}`
               : `${totalVisibleRules} ${totalVisibleRules > 1 ? 'règles dans cette section' : 'règle dans cette section'}`}
@@ -206,10 +206,10 @@ export function RulesPage() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleSelectCategory(cat.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold border transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? 'border-amber-500/80 bg-amber-600 text-[#050507] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                      : 'border-[#1f1f26] bg-[#0c0c0f] text-[#a1a1aa] hover:border-amber-700/40 hover:text-white'
+                      ? 'btn-primary-amber'
+                      : 'btn-obsidian text-zinc-300'
                   }`}
                 >
                   <span className="font-mono tabular-nums opacity-80">{cat.index}.</span>
@@ -238,7 +238,7 @@ export function RulesPage() {
               Aucune règle ne correspond à « {searchQuery} ».
             </p>
             <p className="text-sm text-[#a1a1aa]">
-              Essayez avec un autre mot-clé comme « Metagaming », « LSPD », « Otage » ou « PIT ».
+              Essayez avec un autre mot-clé comme « Spoilers », « Urbex », « Fermeture » ou « Choix ».
             </p>
             <button
               type="button"

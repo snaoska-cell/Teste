@@ -8,15 +8,20 @@
 
 @layer base {
   html {
-    background-color: #050507;
-    color: #ffffff;
+    background-color: #07070a;
+    color: #f8fafc;
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
     color-scheme: dark;
   }
 
   body {
-    background-color: #050507;
+    background-color: #07070a;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -28,34 +33,68 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgba(217, 119, 6, 0.7);
+    outline: 2px solid rgba(245, 158, 11, 0.75);
     outline-offset: 2px;
   }
 }
 
 @layer utilities {
   .surface-panel {
-    background-color: #0c0c0f;
-    border: 1px solid #1f1f26;
+    background-color: #0e0f14;
+    border: 1px solid #1f212b;
   }
 
   .surface-panel-hover {
-    transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transition:
+      border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
       transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .surface-panel-hover:hover {
-    border-color: rgba(217, 119, 6, 0.42);
+    border-color: rgba(217, 119, 6, 0.55);
+    background-color: #11131a;
     transform: translateY(-2px);
+  }
+
+  .btn-primary-amber {
+    background-color: #d97706;
+    color: #07070a;
+    transition:
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-primary-amber:hover:not(:disabled) {
+    background-color: #f59e0b;
+    transform: translateY(-1px);
+  }
+
+  .btn-obsidian {
+    background-color: #12141b;
+    border: 1px solid #252734;
+    color: #f4f4f5;
+    transition:
+      border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-obsidian:hover:not(:disabled) {
+    background-color: #181b24;
+    border-color: rgba(217, 119, 6, 0.5);
+    color: #ffffff;
+    transform: translateY(-1px);
   }
 }
 
 @keyframes roleFxGlow {
   0%, 100% {
-    filter: brightness(1) drop-shadow(0 0 3px currentColor);
+    opacity: 0.92;
   }
   50% {
-    filter: brightness(1.22) drop-shadow(0 0 10px currentColor);
+    opacity: 1;
   }
 }
 
@@ -136,6 +175,47 @@
 .role-fx-pulse {
   display: inline-block;
   animation: roleFxPulse 2s ease-in-out infinite;
+}
+
+@keyframes drawerSlideLeft {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawerSlideRight {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeFast {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-drawer-left {
+  animation: drawerSlideLeft 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform;
+}
+
+.animate-drawer-right {
+  animation: drawerSlideRight 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform;
+}
+
+.animate-fade-fast {
+  animation: fadeFast 150ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

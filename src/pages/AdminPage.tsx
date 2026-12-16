@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
+  Award,
   Bell,
   BookOpen,
   Briefcase,
+  Check,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Copy,
   Crown,
+  Eye,
+  EyeOff,
   FolderKanban,
+  Hash,
   History,
+  KeyRound,
   Lock,
   LogOut,
   MessageSquare,
@@ -19,6 +27,8 @@ import {
   Search,
   Send,
   Shield,
+  ShieldCheck,
+  Skull,
   Star,
   Ticket,
   Trash2,
@@ -33,6 +43,7 @@ import {
 import { apiFetch, ApiError } from '../lib/api';
 import { ResilientImage } from '../components/ResilientImage';
 import { RoleHtmlStyleEditor, StyledRoleText } from '../components/StyledRoleText';
+import { AdminBadgesTab } from '../components/AdminBadgesTab';
 import { AdminLogsTab } from '../components/AdminLogsTab';
 import { AdminPlayersTab } from '../components/AdminPlayersTab';
 import { AdminRulesTab } from '../components/AdminRulesTab';
@@ -58,9 +69,12 @@ import type {
   AdminSummaryStats,
   ApplicationRecord,
   ApplicationStatus,
+  ChannelPermissionsPayload,
+  ChannelRolePermission,
   Offer,
   PermissionKey,
   RolePermissions,
+  SocialChannel,
   StaffMemberAccount,
   StaffRole,
   TeamMemberItem,
@@ -84,6 +98,7 @@ type AdminTab =
   | 'rules'
   | 'team'
   | 'players'
+  | 'badges'
   | 'staff_dossiers'
   | 'logs'
   | 'roles'
@@ -103,7 +118,9 @@ const EMPTY_PERMISSIONS: RolePermissions = {
   team_edit: false,
   team_delete: false,
   rules_manage: false,
+  channels_manage: false,
   players_manage: false,
+  badges_manage: false,
   logs_view: false,
   roles_manage: false,
   staff_dossiers_view: false,
@@ -141,10 +158,12 @@ const PERMISSION_GROUPS: {
     ],
   },
   {
-    title: 'Postes, Règlement, Joueurs & Logs',
+    title: 'Salons, Charte, Membres & Logs',
     items: [
-      { key: 'rules_manage', label: 'Gérer le règlement', hint: 'Créer, modifier, réorganiser et supprimer les sections et règles' },
-      { key: 'players_manage', label: 'Gérer les comptes joueurs', hint: 'Consulter, modifier, assigner un groupe et supprimer des joueurs' },
+      { key: 'channels_manage', label: 'Fermer / ouvrir des salons', hint: 'Verrouiller ou rouvrir un salon communautaire ou horreur selon le rôle' },
+      { key: 'rules_manage', label: 'Gérer la charte', hint: 'Créer, modifier, réorganiser et supprimer les sections et règles' },
+      { key: 'players_manage', label: 'Gérer les comptes membres', hint: 'Consulter, modifier, assigner un groupe, badges manuels et sanctions' },
+      { key: 'badges_manage', label: 'Configurer le système de badges', hint: 'Créer, modifier, supprimer des badges et configurer leurs règles automatiques' },
       { key: 'logs_view', label: 'Voir le journal d’activité (Logs)', hint: 'Consulter l’historique complet des actions du staff' },
       { key: 'offers_manage', label: 'Gérer les postes (ouvrir/fermer/créer)', hint: 'Ouvrir ou fermer les candidatures, créer et modifier les postes' },
       { key: 'roles_manage', label: 'Gérer les rôles & comptes staff', hint: 'Modifier les permissions des rôles et gérer les comptes staff' },
@@ -265,6 +284,18 @@ export function AdminPage({
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
+  const [adminRecoveryMode, setAdminRecoveryMode] = useState(false);
+  const [adminRecoveryKey, setAdminRecoveryKey] = useState('');
+  const [adminRecoveryNewPassword, setAdminRecoveryNewPassword] = useState('');
+
+  // Personal staff recovery key modal state
+  const [staffSecurityModalOpen, setStaffSecurityModalOpen] = useState(false);
+  const [staffRecoveryPassword, setStaffRecoveryPassword] = useState('');
+  const [staffRecoveryBusy, setStaffRecoveryBusy] = useState(false);
+  const [staffRecoveryError, setStaffRecoveryError] = useState<string | null>(null);
+  const [generatedStaffRecoveryKey, setGeneratedStaffRecoveryKey] = useState<string | null>(null);
+  const [copiedStaffRecoveryKey, setCopiedStaffRecoveryKey] = useState(false);
 
   // Dashboard state
   const [activeTab, setActiveTab] = useState<AdminTab>('applications');
@@ -283,10 +314,16 @@ export function AdminPage({
   const [newOfferSlots, setNewOfferSlots] = useState('2 postes ouverts');
   const [creatingOffer, setCreatingOffer] = useState(false);
 
-  // Roles & Staff RBAC state
+  // Roles & Staff RBAC state + Per-salon permissions
   const [roles, setRoles] = useState<StaffRole[]>([]);
   const [staffAccounts, setStaffAccounts] = useState<StaffMemberAccount[]>([]);
-  const [rolesSubTab, setRolesSubTab] = useState<'roles' | 'staff'>('roles');
+  const [rolesSubTab, setRolesSubTab] = useState<'roles' | 'staff' | 'channels'>('roles');
+  const [channelPermChannels, setChannelPermChannels] = useState<SocialChannel[]>([]);
+  const [channelPermRoles, setChannelPermRoles] = useState<StaffRole[]>([]);
+  const [channelPermMap, setChannelPermMap] = useState<
+    Record<string, { can_view: boolean; can_send: boolean }>
+  >({});
+  const [savingChannelPerms, setSavingChannelPerms] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [showCreateRolePanel, setShowCreateRolePanel] = useState(false);
   const [showCreateStaffForm, setShowCreateStaffForm] = useState(false);
@@ -429,6 +466,9 @@ export function AdminPage({
     hasPerm('team_delete');
   const hasStaffDossierAccess =
     hasPerm('staff_dossiers_view') || hasPerm('staff_dossiers_sanction');
+  const hasBadgesTabAccess = hasPerm('badges_manage') || hasPerm('players_manage');
+  const hasChannelPermsAccess = hasPerm('roles_manage') || hasPerm('channels_manage');
+  const hasRolesTabAccess = hasPerm('roles_manage') || hasPerm('channels_manage');
   const canTeamAdd = hasPerm('team_manage') || hasPerm('team_add');
   const canTeamEdit = hasPerm('team_manage') || hasPerm('team_edit');
   const canTeamDelete = hasPerm('team_manage') || hasPerm('team_delete');
@@ -475,7 +515,7 @@ export function AdminPage({
       const can = (k: PermissionKey) =>
         Boolean(currentAdmin.is_founder || currentAdmin.permissions?.[k]);
 
-      const [appsRes, ticketsRes, macrosRes, offersRes, rolesRes, teamRes, summaryRes] = await Promise.all([
+      const [appsRes, ticketsRes, macrosRes, offersRes, rolesRes, teamRes, channelPermsRes, summaryRes] = await Promise.all([
         can('apps_view')
           ? apiFetch<{ applications: ApplicationRecord[] }>('/api/applications', {
               token: adminToken,
@@ -506,6 +546,11 @@ export function AdminPage({
               token: adminToken,
             })
           : Promise.resolve({ members: [], roles: [] }),
+        can('roles_manage') || can('channels_manage')
+          ? apiFetch<ChannelPermissionsPayload>('/api/admin/channel-permissions', {
+              token: adminToken,
+            }).catch(() => ({ channels: [], roles: [], permissions: [] }))
+          : Promise.resolve({ channels: [], roles: [], permissions: [] }),
         apiFetch<{ summary: AdminSummaryStats }>('/api/admin/summary', {
           token: adminToken,
         }).catch(() => ({ summary: null })),
@@ -513,6 +558,16 @@ export function AdminPage({
 
       setSummary(summaryRes.summary);
       const resolvedRoles = rolesRes.roles.length > 0 ? rolesRes.roles : teamRes.roles;
+      setChannelPermChannels(channelPermsRes.channels || []);
+      setChannelPermRoles(channelPermsRes.roles || []);
+      const nextPermMap: Record<string, { can_view: boolean; can_send: boolean }> = {};
+      for (const p of channelPermsRes.permissions || []) {
+        nextPermMap[`${p.channel_id}::${p.role_id}`] = {
+          can_view: Boolean(p.can_view),
+          can_send: Boolean(p.can_send),
+        };
+      }
+      setChannelPermMap(nextPermMap);
 
       setApplications(appsRes.applications);
       setTickets(ticketsRes.tickets);
@@ -590,20 +645,33 @@ export function AdminPage({
     if (hasPerm('rules_manage')) allowedTabs.push('rules');
     if (hasTeamTabAccess) allowedTabs.push('team');
     if (hasPerm('players_manage')) allowedTabs.push('players');
+    if (hasBadgesTabAccess) allowedTabs.push('badges');
     if (hasStaffDossierAccess) allowedTabs.push('staff_dossiers');
-    if (hasPerm('logs_view')) allowedTabs.push('logs');
-    if (hasPerm('roles_manage')) {
-      allowedTabs.push('roles');
-      allowedTabs.push('webhooks');
+    if (hasPerm('logs_view') || hasPerm('roles_manage')) allowedTabs.push('logs');
+    if (hasRolesTabAccess) allowedTabs.push('roles');
+    if (hasPerm('roles_manage')) allowedTabs.push('webhooks');
+    if (!hasPerm('roles_manage') && hasChannelPermsAccess && rolesSubTab !== 'channels') {
+      setRolesSubTab('channels');
     }
     if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
       setActiveTab(allowedTabs[0]);
     }
-  }, [admin, activeTab, hasPerm, hasTeamTabAccess, hasStaffDossierAccess]);
+  }, [
+    admin,
+    activeTab,
+    rolesSubTab,
+    hasPerm,
+    hasTeamTabAccess,
+    hasStaffDossierAccess,
+    hasBadgesTabAccess,
+    hasRolesTabAccess,
+    hasChannelPermsAccess,
+  ]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    setLoginNotice(null);
     setLoginLoading(true);
     try {
       const res = await apiFetch<{ token: string; admin: AdminProfile }>('/api/admin/login', {
@@ -616,6 +684,153 @@ export function AdminPage({
       setLoginError(err instanceof ApiError ? err.message : 'Connexion administrateur refusée.');
     } finally {
       setLoginLoading(false);
+    }
+  };
+
+  const handleAdminRecoveryReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoginNotice(null);
+    setLoginLoading(true);
+    try {
+      const res = await apiFetch<{ message: string }>('/api/admin/recovery-key/reset', {
+        method: 'POST',
+        body: {
+          email: email.trim(),
+          recoveryKey: adminRecoveryKey.trim(),
+          newPassword: adminRecoveryNewPassword,
+        },
+      });
+      setAdminRecoveryKey('');
+      setAdminRecoveryNewPassword('');
+      setPassword('');
+      setAdminRecoveryMode(false);
+      setLoginNotice(res.message);
+    } catch (err) {
+      setLoginError(
+        err instanceof ApiError ? err.message : 'Clé de sécurité ou e-mail administrateur invalide.'
+      );
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleRegenerateStaffRecoveryKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    setStaffRecoveryError(null);
+    setStaffRecoveryBusy(true);
+    try {
+      const res = await apiFetch<{
+        message: string;
+        recovery_key: string;
+        admin: AdminProfile;
+      }>('/api/admin/me/recovery-key/regenerate', {
+        method: 'POST',
+        token: adminToken,
+        body: { currentPassword: staffRecoveryPassword },
+      });
+      onAdminUpdated?.(res.admin);
+      setGeneratedStaffRecoveryKey(res.recovery_key);
+      setCopiedStaffRecoveryKey(false);
+      setStaffRecoveryPassword('');
+    } catch (err) {
+      setStaffRecoveryError(
+        err instanceof ApiError ? err.message : 'Impossible de générer la clé de sécurité.'
+      );
+    } finally {
+      setStaffRecoveryBusy(false);
+    }
+  };
+
+  const handleCopyStaffRecoveryKey = async () => {
+    if (!generatedStaffRecoveryKey) return;
+    try {
+      await navigator.clipboard.writeText(generatedStaffRecoveryKey);
+      setCopiedStaffRecoveryKey(true);
+      setTimeout(() => setCopiedStaffRecoveryKey(false), 2200);
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
+  const handleToggleChannelRolePerm = (
+    channelId: string,
+    roleId: string,
+    field: 'can_view' | 'can_send'
+  ) => {
+    const key = `${channelId}::${roleId}`;
+    setChannelPermMap((prev) => {
+      const curr = prev[key] || { can_view: true, can_send: true };
+      if (field === 'can_view') {
+        const nextView = !curr.can_view;
+        return {
+          ...prev,
+          [key]: {
+            can_view: nextView,
+            can_send: nextView ? curr.can_send : false,
+          },
+        };
+      }
+      const nextSend = !curr.can_send;
+      return {
+        ...prev,
+        [key]: {
+          can_view: nextSend ? true : curr.can_view,
+          can_send: nextSend,
+        },
+      };
+    });
+  };
+
+  const handleSaveChannelPermissions = async () => {
+    if (!adminToken) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setSavingChannelPerms(true);
+    try {
+      const payload: ChannelRolePermission[] = [];
+      for (const ch of channelPermChannels) {
+        for (const r of channelPermRoles) {
+          const entry = channelPermMap[`${ch.id}::${r.id}`] || {
+            can_view: true,
+            can_send: true,
+          };
+          payload.push({
+            channel_id: ch.id,
+            role_id: r.id,
+            can_view: r.is_founder ? true : entry.can_view,
+            can_send: r.is_founder ? true : entry.can_send,
+          });
+        }
+      }
+      const res = await apiFetch<ChannelPermissionsPayload & { message: string }>(
+        '/api/admin/channel-permissions',
+        {
+          method: 'PUT',
+          token: adminToken,
+          body: { permissions: payload },
+        }
+      );
+      setChannelPermChannels(res.channels || channelPermChannels);
+      setChannelPermRoles(res.roles || channelPermRoles);
+      const nextMap: Record<string, { can_view: boolean; can_send: boolean }> = {};
+      for (const p of res.permissions || []) {
+        nextMap[`${p.channel_id}::${p.role_id}`] = {
+          can_view: Boolean(p.can_view),
+          can_send: Boolean(p.can_send),
+        };
+      }
+      setChannelPermMap(nextMap);
+      setActionSuccess(res.message);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : 'Impossible d’enregistrer les permissions des salons.'
+      );
+    } finally {
+      setSavingChannelPerms(false);
     }
   };
 
@@ -1617,7 +1832,7 @@ export function AdminPage({
               <Shield className="w-5 h-5" />
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-              Administration Nocturna Roleplay
+              Administration Nocturna
             </h1>
             <p className="text-sm text-[#a1a1aa]">
               Accès réservé à l’équipe d’administration pour la gestion des candidatures et des
@@ -1631,46 +1846,141 @@ export function AdminPage({
                 {loginError}
               </div>
             )}
-
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label htmlFor="admin-email" className="block text-xs font-medium text-neutral-300">
-                  E-mail administrateur
-                </label>
-                <input
-                  id="admin-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@nocturna-rp.fr"
-                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                />
+            {loginNotice && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                {loginNotice}
               </div>
+            )}
 
-              <div className="space-y-1.5">
-                <label htmlFor="admin-pw" className="block text-xs font-medium text-neutral-300">
-                  Mot de passe
-                </label>
-                <input
-                  id="admin-pw"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mot de passe administrateur"
-                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
-                />
-              </div>
+            {!adminRecoveryMode ? (
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="admin-email" className="block text-xs font-medium text-neutral-300">
+                    E-mail administrateur
+                  </label>
+                  <input
+                    id="admin-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin@nocturna-rp.fr"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
 
-              <button
-                type="submit"
-                disabled={loginLoading}
-                className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
-              >
-                {loginLoading ? 'Vérification...' : 'Accéder au tableau de bord'}
-              </button>
-            </form>
+                <div className="space-y-1.5">
+                  <label htmlFor="admin-pw" className="block text-xs font-medium text-neutral-300">
+                    Mot de passe
+                  </label>
+                  <input
+                    id="admin-pw"
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mot de passe administrateur"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
+                >
+                  {loginLoading ? 'Vérification...' : 'Accéder au tableau de bord'}
+                </button>
+
+                <div className="pt-2 border-t border-[#1f1f26] flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginError(null);
+                      setLoginNotice(null);
+                      setAdminRecoveryMode(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#a1a1aa] hover:text-[#d97706] cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    Mot de passe oublié ? Utiliser ma clé de sécurité
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleAdminRecoveryReset} className="space-y-4">
+                <div className="flex items-center gap-2 text-xs text-[#a1a1aa]">
+                  <KeyRound className="w-4 h-4 text-[#d97706] shrink-0" />
+                  <span>Réinitialisation du mot de passe staff par clé secrète</span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="admin-rec-email" className="block text-xs font-medium text-neutral-300">
+                    E-mail staff / administrateur
+                  </label>
+                  <input
+                    id="admin-rec-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="staff@nocturna-rp.fr"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="admin-rec-key" className="block text-xs font-medium text-neutral-300">
+                    Clé de sécurité secrète
+                  </label>
+                  <input
+                    id="admin-rec-key"
+                    type="text"
+                    required
+                    value={adminRecoveryKey}
+                    onChange={(e) => setAdminRecoveryKey(e.target.value.toUpperCase())}
+                    placeholder="NOC-XXXX-XXXX-XXXX-XXXX"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 font-mono text-sm text-[#d97706] placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="admin-rec-pw" className="block text-xs font-medium text-neutral-300">
+                    Nouveau mot de passe (min. 6 caractères)
+                  </label>
+                  <input
+                    id="admin-rec-pw"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={adminRecoveryNewPassword}
+                    onChange={(e) => setAdminRecoveryNewPassword(e.target.value)}
+                    placeholder="Choisissez un nouveau mot de passe"
+                    className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="w-full rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-sm font-semibold text-[#050507] disabled:opacity-50 transition-colors duration-200 cursor-pointer"
+                >
+                  {loginLoading ? 'Réinitialisation...' : 'Valider la réinitialisation'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginError(null);
+                    setAdminRecoveryMode(false);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs text-[#a1a1aa] hover:text-white cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Retour à la connexion
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>
@@ -1687,7 +1997,7 @@ export function AdminPage({
             Tableau de bord Administration
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-            Gestion Nocturna Roleplay
+            Gestion Nocturna
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#a1a1aa]">
             <span>
@@ -1708,7 +2018,23 @@ export function AdminPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setStaffRecoveryError(null);
+              setStaffRecoveryPassword('');
+              setStaffSecurityModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#121216] px-3.5 py-2 text-xs font-semibold text-[#e4e4e7] hover:border-amber-600/50 hover:text-white transition-colors cursor-pointer"
+          >
+            <KeyRound
+              className={`w-3.5 h-3.5 ${
+                admin.has_recovery_key ? 'text-emerald-400' : 'text-amber-400'
+              }`}
+            />
+            Clé de sécurité
+          </button>
           <button
             type="button"
             onClick={loadAllData}
@@ -1838,6 +2164,20 @@ export function AdminPage({
               )}
             </button>
           )}
+          {hasBadgesTabAccess && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('badges')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'badges'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Award className="w-3.5 h-3.5" />
+              Badges
+            </button>
+          )}
           {hasStaffDossierAccess && (
             <button
               type="button"
@@ -1852,7 +2192,7 @@ export function AdminPage({
               Dossiers Staff
             </button>
           )}
-          {hasPerm('logs_view') && (
+          {(hasPerm('logs_view') || hasPerm('roles_manage')) && (
             <button
               type="button"
               onClick={() => setActiveTab('logs')}
@@ -1863,36 +2203,43 @@ export function AdminPage({
               }`}
             >
               <History className="w-3.5 h-3.5" />
-              Logs
+              Logs & MySQL
+            </button>
+          )}
+          {hasRolesTabAccess && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasPerm('roles_manage') && hasChannelPermsAccess) {
+                  setRolesSubTab('channels');
+                }
+                setActiveTab('roles');
+              }}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'roles'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Crown className="w-3.5 h-3.5" />
+              {hasPerm('roles_manage')
+                ? `Groupes, Staff & Salons (${roles.length})`
+                : 'Permissions des salons'}
             </button>
           )}
           {hasPerm('roles_manage') && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('roles')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'roles'
-                    ? 'bg-amber-600 text-[#050507]'
-                    : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
-                }`}
-              >
-                <Crown className="w-3.5 h-3.5" />
-                Groupes &amp; Staff ({roles.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('webhooks')}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'webhooks'
-                    ? 'bg-amber-600 text-[#050507]'
-                    : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
-                }`}
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Webhooks Discord
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setActiveTab('webhooks')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'webhooks'
+                  ? 'bg-amber-600 text-[#050507]'
+                  : 'border border-zinc-800 bg-[#121216] text-[#a1a1aa] hover:text-white'
+              }`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              Webhooks Discord
+            </button>
           )}
         </div>
 
@@ -1929,9 +2276,10 @@ export function AdminPage({
         !hasPerm('rules_manage') &&
         !hasTeamTabAccess &&
         !hasPerm('players_manage') &&
+        !hasBadgesTabAccess &&
         !hasStaffDossierAccess &&
         !hasPerm('logs_view') &&
-        !hasPerm('roles_manage') && (
+        !hasRolesTabAccess && (
           <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-8 text-center text-sm text-[#a1a1aa]">
             Votre rôle ({admin.role_name}) ne dispose actuellement d’aucune permission d’accès sur
             le panel. Demandez à un Fondateur de vous attribuer des accès.
@@ -2575,7 +2923,7 @@ export function AdminPage({
             <form onSubmit={handleConfirmRefusal} className="space-y-4">
               <p className="text-xs text-[#a1a1aa]">
                 Ce motif complet sera enregistré pour cette candidature et affiché avec le score
-                final dans l’Espace Joueur de{' '}
+                final dans l’Espace Membre de{' '}
                 <span className="text-white">{refusalTargetApp.pseudo}</span>.
               </p>
 
@@ -3217,7 +3565,7 @@ export function AdminPage({
                             className="flex items-center gap-2 text-xs font-semibold text-white"
                           >
                             <MessageSquare className="w-3.5 h-3.5 text-[#d97706]" />
-                            Répondre dans le ticket (visible dans l’Espace Joueur)
+                            Répondre dans le ticket (visible dans l’Espace Membre)
                           </label>
                           <button
                             type="button"
@@ -3474,57 +3822,79 @@ export function AdminPage({
         </div>
       )}
 
-      {/* TAB 4: ROLES & STAFF PERMISSIONS (FOUNDER) */}
-      {activeTab === 'roles' && hasPerm('roles_manage') && (
+      {/* TAB 4: ROLES, STAFF PERMISSIONS & SALON PERMISSIONS */}
+      {activeTab === 'roles' && hasRolesTabAccess && (
         <div className="space-y-6">
           {/* Compact Sub-navigation Header */}
           <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#d97706]">
                 <Crown className="w-4 h-4" />
-                Administration Fondateur — Groupes &amp; Équipe Staff
+                Administration — Groupes, Staff &amp; Salons
               </div>
               <h2 className="font-display text-lg font-bold text-white">
                 {rolesSubTab === 'roles'
                   ? 'Configurer les groupes (rôles) et leurs permissions'
-                  : 'Gérer les membres staff et leur groupe'}
+                  : rolesSubTab === 'staff'
+                  ? 'Gérer les membres staff et leur groupe'
+                  : 'Permissions d’accès et d’écriture par salon'}
               </h2>
               <p className="text-xs text-[#a1a1aa]">
                 {rolesSubTab === 'roles'
                   ? 'Chaque rôle est un groupe (comme sur un forum) : cliquez sur un groupe pour définir ses permissions et voir ses membres.'
-                  : 'Chaque membre créé est associé à son groupe et apparaît automatiquement dans son groupe sur la page Équipe.'}
+                  : rolesSubTab === 'staff'
+                  ? 'Chaque membre créé est associé à son groupe et apparaît automatiquement dans son groupe sur la page Équipe.'
+                  : 'Définissez pour chaque salon et chaque rôle s’il peut voir le salon (ou être invisible) et y écrire / réagir (ou rester en lecture seule).'}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setRolesSubTab('roles')}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  rolesSubTab === 'roles'
-                    ? 'bg-amber-600 text-[#050507]'
-                    : 'border border-[#1f1f26] bg-[#050507] text-[#a1a1aa] hover:text-white'
-                }`}
-              >
-                <Shield className="w-3.5 h-3.5" />
-                Groupes ({roles.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setRolesSubTab('staff')}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  rolesSubTab === 'staff'
-                    ? 'bg-amber-600 text-[#050507]'
-                    : 'border border-[#1f1f26] bg-[#050507] text-[#a1a1aa] hover:text-white'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                Membres Staff ({staffAccounts.length})
-              </button>
+              {hasPerm('roles_manage') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setRolesSubTab('roles')}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      rolesSubTab === 'roles'
+                        ? 'bg-amber-600 text-[#050507]'
+                        : 'border border-[#1f1f26] bg-[#050507] text-[#a1a1aa] hover:text-white'
+                    }`}
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    Groupes ({roles.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRolesSubTab('staff')}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      rolesSubTab === 'staff'
+                        ? 'bg-amber-600 text-[#050507]'
+                        : 'border border-[#1f1f26] bg-[#050507] text-[#a1a1aa] hover:text-white'
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    Membres Staff ({staffAccounts.length})
+                  </button>
+                </>
+              )}
+              {hasChannelPermsAccess && (
+                <button
+                  type="button"
+                  onClick={() => setRolesSubTab('channels')}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    rolesSubTab === 'channels'
+                      ? 'bg-amber-600 text-[#050507]'
+                      : 'border border-[#1f1f26] bg-[#050507] text-[#a1a1aa] hover:text-white'
+                  }`}
+                >
+                  <Hash className="w-3.5 h-3.5" />
+                  Permissions des salons ({channelPermChannels.length})
+                </button>
+              )}
             </div>
           </div>
 
-          {rolesSubTab === 'roles' && (
+          {rolesSubTab === 'roles' && hasPerm('roles_manage') && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: Clickable Role List */}
               <div className="lg:col-span-4 space-y-3">
@@ -3916,7 +4286,7 @@ export function AdminPage({
                             onChange={(next) => handleRoleDraftHtmlChange(selectedRole.id, next)}
                             rolePreviewName={draft.name || selectedRole.name}
                             roleColor={draft.color}
-                            memberPreviewName="JoueurRP"
+                            memberPreviewName="MembreNocturna"
                           />
                           <div className="pt-3 border-t border-[#1f1f26] flex justify-end">
                             <button
@@ -4019,7 +4389,7 @@ export function AdminPage({
             </div>
           )}
 
-          {rolesSubTab === 'staff' && (
+          {rolesSubTab === 'staff' && hasPerm('roles_manage') && (
             <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#1f1f26]">
                 <div className="space-y-1">
@@ -4369,6 +4739,182 @@ export function AdminPage({
               </div>
             </div>
           )}
+
+          {rolesSubTab === 'channels' && hasChannelPermsAccess && (
+            <div className="rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#1f1f26]">
+                <div className="space-y-1">
+                  <h3 className="font-display text-base font-bold text-white">
+                    Matrice des salons par rôle ({channelPermChannels.length} salons · {channelPermRoles.length} rôles)
+                  </h3>
+                  <p className="text-xs text-[#a1a1aa]">
+                    Rendez un salon visible ou invisible selon le rôle, et autorisez ou bloquez l’écriture / les réactions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingChannelPerms || channelPermChannels.length === 0}
+                  onClick={handleSaveChannelPermissions}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingChannelPerms ? 'Enregistrement...' : 'Enregistrer les permissions'}
+                </button>
+              </div>
+
+              {channelPermChannels.length === 0 ? (
+                <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-8 text-center text-sm text-[#a1a1aa]">
+                  Aucun salon chargé pour le moment.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {channelPermChannels.map((ch) => (
+                    <div
+                      key={ch.id}
+                      className="rounded-xl border border-[#1f1f26] bg-[#050507] overflow-hidden"
+                    >
+                      <div className="px-4 py-3 border-b border-[#1f1f26] bg-[#090a0e] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {ch.is_horror ? (
+                            <Skull className="w-4 h-4 text-rose-400 shrink-0" />
+                          ) : (
+                            <Hash className="w-4 h-4 text-amber-500 shrink-0" />
+                          )}
+                          <span className="font-display text-sm font-bold text-white truncate">
+                            #{ch.name}
+                          </span>
+                          <span className="text-[11px] text-zinc-500">
+                            · {ch.is_horror ? 'Salon Horreur' : 'Salon Communauté'}
+                          </span>
+                        </div>
+                        {ch.is_closed && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400">
+                            <Lock className="w-3 h-3" />
+                            Salon fermé
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="divide-y divide-[#171922]">
+                        {channelPermRoles.map((role) => {
+                          const perm = channelPermMap[`${ch.id}::${role.id}`] || {
+                            can_view: true,
+                            can_send: true,
+                          };
+                          const isFounder = Boolean(role.is_founder);
+                          const canView = isFounder ? true : perm.can_view;
+                          const canSend = isFounder ? true : canView && perm.can_send;
+
+                          return (
+                            <div
+                              key={`${ch.id}-${role.id}`}
+                              className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-white/[0.02]"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/20"
+                                  style={
+                                    role.color?.startsWith('#')
+                                      ? { backgroundColor: role.color }
+                                      : { backgroundColor: '#ffffff' }
+                                  }
+                                  aria-hidden="true"
+                                />
+                                <span className="text-xs font-semibold truncate">
+                                  <StyledRoleText
+                                    text={role.name}
+                                    html={role.name_html}
+                                    className="text-white"
+                                  />
+                                </span>
+                                {role.id === 'membre' && (
+                                  <span className="text-[10px] text-zinc-500">(Joueurs)</span>
+                                )}
+                              </div>
+
+                              {isFounder ? (
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-400">
+                                  <Crown className="w-3.5 h-3.5" />
+                                  Accès total permanent
+                                </span>
+                              ) : (
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleToggleChannelRolePerm(ch.id, role.id, 'can_view')
+                                    }
+                                    className={`min-h-[34px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                                      canView
+                                        ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20'
+                                        : 'border-rose-500/40 bg-rose-500/12 text-rose-300 hover:bg-rose-500/20'
+                                    }`}
+                                  >
+                                    {canView ? (
+                                      <>
+                                        <Eye className="w-3.5 h-3.5" />
+                                        Visible
+                                      </>
+                                    ) : (
+                                      <>
+                                        <EyeOff className="w-3.5 h-3.5" />
+                                        Invisible
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={!canView}
+                                    onClick={() =>
+                                      handleToggleChannelRolePerm(ch.id, role.id, 'can_send')
+                                    }
+                                    className={`min-h-[34px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                                      canSend
+                                        ? 'border-amber-500/45 bg-amber-500/12 text-amber-300 hover:bg-amber-500/20'
+                                        : 'border-zinc-700 bg-[#12131a] text-zinc-400 hover:text-white'
+                                    }`}
+                                  >
+                                    {canSend ? (
+                                      <>
+                                        <MessageSquare className="w-3.5 h-3.5" />
+                                        Écrire &amp; Réagir
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Lock className="w-3.5 h-3.5" />
+                                        Lecture seule
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {channelPermChannels.length > 0 && (
+                <div className="pt-2 border-t border-[#1f1f26] flex justify-end">
+                  <button
+                    type="button"
+                    disabled={savingChannelPerms}
+                    onClick={handleSaveChannelPermissions}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {savingChannelPerms
+                      ? 'Enregistrement...'
+                      : 'Enregistrer les permissions des salons'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -4655,6 +5201,14 @@ export function AdminPage({
         <AdminPlayersTab token={adminToken} onSummaryChanged={refreshSummary} />
       )}
 
+      {activeTab === 'badges' && hasBadgesTabAccess && adminToken && (
+        <AdminBadgesTab
+          token={adminToken}
+          canConfigure={hasPerm('badges_manage')}
+          onSummaryChanged={refreshSummary}
+        />
+      )}
+
       {activeTab === 'staff_dossiers' && hasStaffDossierAccess && adminToken && (
         <AdminStaffDossiersTab
           token={adminToken}
@@ -4663,12 +5217,150 @@ export function AdminPage({
         />
       )}
 
-      {activeTab === 'logs' && hasPerm('logs_view') && adminToken && (
-        <AdminLogsTab token={adminToken} />
+      {activeTab === 'logs' && (hasPerm('logs_view') || hasPerm('roles_manage')) && adminToken && (
+        <AdminLogsTab token={adminToken} canViewStaffLogs={hasPerm('logs_view')} />
       )}
 
       {activeTab === 'webhooks' && hasPerm('roles_manage') && adminToken && (
         <AdminWebhooksTab token={adminToken} />
+      )}
+
+      {/* Personal Staff Recovery Key Modal */}
+      {staffSecurityModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="staff-recovery-modal-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[#1f1f26] bg-[#0c0c0f] p-6 space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#1f1f26]">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#d97706]">
+                  Sécurité du compte staff
+                </p>
+                <h3
+                  id="staff-recovery-modal-title"
+                  className="font-display text-lg font-bold text-white mt-1"
+                >
+                  Clé de sécurité secrète
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStaffSecurityModalOpen(false)}
+                aria-label="Fermer la fenêtre"
+                className="rounded-lg border border-zinc-800 bg-[#121216] p-1.5 text-[#a1a1aa] hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#1f1f26] bg-[#050507] p-4 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-white">Statut de votre clé</span>
+                <span
+                  className={`font-semibold ${
+                    admin.has_recovery_key ? 'text-emerald-400' : 'text-amber-400'
+                  }`}
+                >
+                  {admin.has_recovery_key ? 'Configurée' : 'Non configurée'}
+                </span>
+              </div>
+              <p className="text-[#a1a1aa] leading-relaxed">
+                Cette clé secrète personnelle vous permet de réinitialiser votre mot de passe staff en cas d’oubli depuis l’écran de connexion Admin.
+                {admin.has_recovery_key && admin.recovery_key_updated_at
+                  ? ` Dernière génération : ${formatDate(admin.recovery_key_updated_at)}.`
+                  : ''}
+              </p>
+            </div>
+
+            {staffRecoveryError && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+                {staffRecoveryError}
+              </div>
+            )}
+
+            {generatedStaffRecoveryKey && (
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+                  <ShieldCheck className="w-4 h-4" />
+                  Votre nouvelle clé de sécurité staff (affichage unique)
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <code className="flex-1 rounded-lg border border-emerald-500/30 bg-[#050507] px-3 py-2 font-mono text-sm font-bold tracking-wider text-emerald-200 select-all break-all">
+                    {generatedStaffRecoveryKey}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyStaffRecoveryKey}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer shrink-0"
+                  >
+                    {copiedStaffRecoveryKey ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        Copiée
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copier
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="text-[11px] text-amber-200/90">
+                  Copiez et conservez cette clé en lieu sûr : elle ne sera plus jamais réaffichée après fermeture.
+                </p>
+              </div>
+            )}
+
+            <form onSubmit={handleRegenerateStaffRecoveryKey} className="space-y-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="staff-recovery-pw"
+                  className="block text-xs font-medium text-neutral-300"
+                >
+                  Mot de passe staff actuel *
+                </label>
+                <input
+                  id="staff-recovery-pw"
+                  type="password"
+                  required
+                  value={staffRecoveryPassword}
+                  onChange={(e) => setStaffRecoveryPassword(e.target.value)}
+                  placeholder="Confirmez votre mot de passe"
+                  className="w-full rounded-xl border border-[#1f1f26] bg-[#050507] px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStaffSecurityModalOpen(false);
+                    setGeneratedStaffRecoveryKey(null);
+                  }}
+                  className="rounded-xl border border-zinc-800 bg-[#121216] px-4 py-2 text-xs font-semibold text-[#e4e4e7] hover:text-white cursor-pointer"
+                >
+                  Fermer
+                </button>
+                <button
+                  type="submit"
+                  disabled={staffRecoveryBusy}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-[#050507] disabled:opacity-50 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {staffRecoveryBusy
+                    ? 'Génération...'
+                    : admin.has_recovery_key
+                    ? 'Régénérer ma clé'
+                    : 'Générer ma clé'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

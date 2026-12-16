@@ -323,8 +323,15 @@ function useBackgroundUrlStatuses(urls: string[]): Record<string, ImageProbeStat
   const urlsKey = urls.join('\n');
   const [, setVersion] = useState(0);
 
+  const allSettled =
+    urls.length === 0 ||
+    urls.every((url) => {
+      const s = imageStatusCache.get(url);
+      return s === 'ok' || s === 'broken';
+    });
+
   useEffect(() => {
-    if (urls.length === 0) return;
+    if (urls.length === 0 || allSettled) return;
 
     const handleUpdate = () => setVersion((v) => v + 1);
     imageStatusListeners.add(handleUpdate);
@@ -334,7 +341,7 @@ function useBackgroundUrlStatuses(urls: string[]): Record<string, ImageProbeStat
       imageStatusListeners.delete(handleUpdate);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlsKey]);
+  }, [urlsKey, allSettled]);
 
   const statuses: Record<string, ImageProbeStatus> = {};
   for (const url of urls) {
@@ -421,18 +428,10 @@ function sanitizeCssValue(
   }
 }
 
-interface ParsedSafeStyle {
-  style: React.CSSProperties;
-  tintSparkleGif: boolean;
-}
-
-const TINTABLE_SPARKLES_URL_REGEX = /^url\("\/assets\/sparkles\.gif"\)$/i;
-const HAS_TINTABLE_SPARKLES_REGEX = /url\("\/assets\/sparkles\.gif"\)/i;
-
 function parseSafeInlineStyle(
   rawStyle: string,
   allowedLoadedUrls?: Set<string>
-): ParsedSafeStyle {
+): React.CSSProperties {
   const result: Record<string, string> = {};
   const declarations = rawStyle.split(';');
   const hasTextClip = declarations.some((decl) => {
@@ -443,7 +442,6 @@ function parseSafeInlineStyle(
     return (p === 'background-clip' || p === '-webkit-background-clip') && v === 'text';
   });
   let hasBackgroundImageUrl = false;
-  let tintSparkleGif = false;
 
   for (const decl of declarations) {
     const colonIdx = decl.indexOf(':');
@@ -454,15 +452,6 @@ function parseSafeInlineStyle(
     if (!safeVal) continue;
 
     if ((prop === 'background' || prop === 'background-image') && /url\s*\(/i.test(safeVal)) {
-      const urlMatches = safeVal.match(/url\("[^"]+"\)/gi) || [];
-      const onlyBuiltinSparkles =
-        urlMatches.length > 0 &&
-        urlMatches.every((u) => TINTABLE_SPARKLES_URL_REGEX.test(u)) &&
-        HAS_TINTABLE_SPARKLES_REGEX.test(safeVal);
-      if (onlyBuiltinSparkles) {
-        tintSparkleGif = true;
-        continue;
-      }
       hasBackgroundImageUrl = true;
     }
     if (prop === '-webkit-background-clip') {
@@ -475,16 +464,12 @@ function parseSafeInlineStyle(
     }
   }
 
-  if (tintSparkleGif) {
-    result.position = 'relative';
-    result.display = 'inline-block';
-    result.backgroundColor = 'transparent';
-  } else if (hasBackgroundImageUrl) {
+  if (hasBackgroundImageUrl) {
     result.backgroundColor = 'transparent';
     result.display = 'inline-block';
   }
 
-  return { style: result as React.CSSProperties, tintSparkleGif };
+  return result as React.CSSProperties;
 }
 
 function sanitizeClasses(rawClass: string): string | undefined {
@@ -495,16 +480,50 @@ function sanitizeClasses(rawClass: string): string | undefined {
   return kept.length > 0 ? kept.join(' ') : undefined;
 }
 
-function injectTextIntoTemplateString(
-  rawText: string,
-  displayText: string,
-  keyPrefix: string
-): React.ReactNode {
-  if (!HAS_PLACEHOLDER_REGEX.test(rawText)) {
-    return rawText;
+type CompiledTemplateNode =
+  | { kind: 'text'; text: string }
+  | { kind: 'placeholder' }
+  | { kind: 'fragment'; children: CompiledTemplateNode[] }
+  | {
+      kind: 'element';
+      tag: string;
+      className?: string;
+      style?: React.CSSProperties;
+      children: CompiledTemplateNode[];
+      appendText: boolean;
+    };
+
+interface CompiledRoleTemplate {
+  nodes: CompiledTemplateNode[];
+  hasText: boolean;
+}
+
+const MAX_COMPILED_TEMPLATE_CACHE = 400;
+const compiledTemplateCache = new Map<string, CompiledRoleTemplate>();
+let sharedDomParser: DOMParser | null = null;
+
+function getSharedDomParser(): DOMParser | null {
+  if (typeof DOMParser === 'undefined') return null;
+  if (!sharedDomParser) {
+    sharedDomParser = new DOMParser();
   }
+  return sharedDomParser;
+}
+
+function compileTemplateTextParts(
+  rawText: string,
+  hasPlaceholder: boolean,
+  tracker: { inserted: boolean }
+): CompiledTemplateNode[] {
+  if (!rawText) return [];
+  if (!hasPlaceholder || !HAS_PLACEHOLDER_REGEX.test(rawText)) {
+    return [{ kind: 'text', text: rawText }];
+  }
+  tracker.inserted = true;
   const parts = rawText.split(PLACEHOLDER_REGEX);
-  return parts.map((part, idx) => {
+  const out: CompiledTemplateNode[] = [];
+  for (let idx = 0; idx < parts.length; idx += 1) {
+    const part = parts[idx];
     if (
       idx % 2 === 1 &&
       (part.toLowerCase() === '{name}' ||
@@ -512,70 +531,59 @@ function injectTextIntoTemplateString(
         part.toLowerCase() === '{username}' ||
         part.toLowerCase() === '%s')
     ) {
-      return <React.Fragment key={`${keyPrefix}-p-${idx}`}>{displayText}</React.Fragment>;
+      out.push({ kind: 'placeholder' });
+    } else if (part) {
+      out.push({ kind: 'text', text: part });
     }
-    return part ? <React.Fragment key={`${keyPrefix}-t-${idx}`}>{part}</React.Fragment> : null;
-  });
+  }
+  return out;
 }
 
-function renderSafeNode(
+function compileSafeNode(
   node: ChildNode,
-  displayText: string,
   hasPlaceholder: boolean,
   tracker: { inserted: boolean },
   allowedLoadedUrls: Set<string>,
-  depth: number,
-  key: string
-): React.ReactNode {
-  if (depth > 8) return null;
+  depth: number
+): CompiledTemplateNode[] {
+  if (depth > 8) return [];
 
   if (node.nodeType === Node.TEXT_NODE) {
-    const content = node.textContent ?? '';
-    if (!content) return null;
-    if (hasPlaceholder && HAS_PLACEHOLDER_REGEX.test(content)) {
-      tracker.inserted = true;
-      return injectTextIntoTemplateString(content, displayText, key);
-    }
-    return content;
+    return compileTemplateTextParts(node.textContent ?? '', hasPlaceholder, tracker);
   }
 
   if (node.nodeType !== Node.ELEMENT_NODE) {
-    return null;
+    return [];
   }
 
   const el = node as HTMLElement;
   const tag = el.tagName.toLowerCase();
 
   if (DROPPED_TAGS.has(tag)) {
-    return null;
+    return [];
   }
 
-  const children: React.ReactNode[] = [];
-  el.childNodes.forEach((child, idx) => {
-    const rendered = renderSafeNode(
+  const children: CompiledTemplateNode[] = [];
+  el.childNodes.forEach((child) => {
+    const compiledChildren = compileSafeNode(
       child,
-      displayText,
       hasPlaceholder,
       tracker,
       allowedLoadedUrls,
-      depth + 1,
-      `${key}-${idx}`
+      depth + 1
     );
-    if (rendered !== null && rendered !== undefined && rendered !== false) {
-      children.push(rendered);
+    if (compiledChildren.length > 0) {
+      children.push(...compiledChildren);
     }
   });
 
   if (!ALLOWED_TAGS.has(tag)) {
-    return children.length > 0 ? <React.Fragment key={key}>{children}</React.Fragment> : null;
+    return children.length > 0 ? [{ kind: 'fragment', children }] : [];
   }
 
   const outputTag = tag === 'font' ? 'span' : tag;
   const rawStyle = el.getAttribute('style') || '';
-  const parsedStyle = rawStyle
-    ? parseSafeInlineStyle(rawStyle, allowedLoadedUrls)
-    : { style: {} as React.CSSProperties, tintSparkleGif: false };
-  const styleObj = parsedStyle.style;
+  const styleObj = rawStyle ? parseSafeInlineStyle(rawStyle, allowedLoadedUrls) : {};
 
   if (tag === 'font') {
     const fontColor = el.getAttribute('color');
@@ -588,68 +596,105 @@ function renderSafeNode(
   }
 
   const className = sanitizeClasses(el.getAttribute('class') || '');
-  const props: Record<string, unknown> = { key };
-  if (className) props.className = className;
-  if (Object.keys(styleObj).length > 0) props.style = styleObj;
-
-  const sparkleOverlay = parsedStyle.tintSparkleGif ? (
-    <span
-      key={`${key}-sparkles`}
-      aria-hidden="true"
-      style={{
-        position: 'absolute',
-        inset: '-2px -3px',
-        pointerEvents: 'none',
-        isolation: 'isolate',
-        mixBlendMode: 'screen',
-        overflow: 'hidden',
-      }}
-    >
-      <span
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundColor: '#000000',
-          backgroundImage: 'url("/assets/sparkles.gif?v=2")',
-          backgroundRepeat: 'repeat',
-        }}
-      />
-      <span
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundColor: 'currentColor',
-          mixBlendMode: 'multiply',
-        }}
-      />
-    </span>
-  ) : null;
-
+  const hasStyle = Object.keys(styleObj).length > 0;
+  let appendText = false;
   if (!hasPlaceholder && !tracker.inserted) {
     tracker.inserted = true;
-    return sparkleOverlay
-      ? React.createElement(outputTag, props, ...children, displayText, sparkleOverlay)
-      : React.createElement(outputTag, props, ...children, displayText);
+    appendText = true;
   }
 
-  return sparkleOverlay
-    ? React.createElement(outputTag, props, ...children, sparkleOverlay)
-    : React.createElement(outputTag, props, ...children);
+  return [
+    {
+      kind: 'element',
+      tag: outputTag,
+      className,
+      style: hasStyle ? styleObj : undefined,
+      children,
+      appendText,
+    },
+  ];
 }
 
-export function getRoleTextColor(color?: string | null): string {
-  switch (color) {
-    case 'sky':
-      return 'text-sky-400';
-    case 'emerald':
-      return 'text-emerald-400';
-    case 'rose':
-      return 'text-rose-400';
-    case 'zinc':
-      return 'text-zinc-300';
-    default:
-      return 'text-[#d97706]';
+function getCompiledRoleTemplate(
+  rawTemplate: string,
+  allowedLoadedUrls: Set<string>
+): CompiledRoleTemplate | null {
+  const loadedKey = Array.from(allowedLoadedUrls).sort().join('|');
+  const cacheKey = `${rawTemplate}::${loadedKey}`;
+  const cached = compiledTemplateCache.get(cacheKey);
+  if (cached) return cached;
+
+  const parser = getSharedDomParser();
+  if (!parser) return null;
+
+  const template = normalizeForumHtml(rawTemplate);
+  try {
+    const doc = parser.parseFromString(template, 'text/html');
+    const body = doc.body;
+    if (!body || body.childNodes.length === 0) {
+      return null;
+    }
+
+    const hasPlaceholder = HAS_PLACEHOLDER_REGEX.test(template);
+    const tracker = { inserted: false };
+    const nodes: CompiledTemplateNode[] = [];
+    body.childNodes.forEach((child) => {
+      const compiled = compileSafeNode(child, hasPlaceholder, tracker, allowedLoadedUrls, 0);
+      if (compiled.length > 0) {
+        nodes.push(...compiled);
+      }
+    });
+
+    const result: CompiledRoleTemplate = {
+      nodes,
+      hasText: nodes.length > 0 && tracker.inserted,
+    };
+    if (compiledTemplateCache.size >= MAX_COMPILED_TEMPLATE_CACHE) {
+      const oldestKey = compiledTemplateCache.keys().next().value;
+      if (oldestKey) compiledTemplateCache.delete(oldestKey);
+    }
+    compiledTemplateCache.set(cacheKey, result);
+    return result;
+  } catch {
+    return null;
   }
+}
+
+function renderCompiledNodes(
+  nodes: CompiledTemplateNode[],
+  displayText: string,
+  keyPrefix: string
+): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  for (let idx = 0; idx < nodes.length; idx += 1) {
+    const node = nodes[idx];
+    const key = `${keyPrefix}-${idx}`;
+    if (node.kind === 'text') {
+      out.push(node.text);
+    } else if (node.kind === 'placeholder') {
+      out.push(<React.Fragment key={key}>{displayText}</React.Fragment>);
+    } else if (node.kind === 'fragment') {
+      out.push(
+        <React.Fragment key={key}>
+          {renderCompiledNodes(node.children, displayText, key)}
+        </React.Fragment>
+      );
+    } else {
+      const props: Record<string, unknown> = { key };
+      if (node.className) props.className = node.className;
+      if (node.style) props.style = node.style;
+      const renderedChildren = renderCompiledNodes(node.children, displayText, key);
+      if (node.appendText) {
+        renderedChildren.push(displayText);
+      }
+      out.push(React.createElement(node.tag, props, ...renderedChildren));
+    }
+  }
+  return out;
+}
+
+export function getRoleTextColor(_color?: string | null): string {
+  return 'text-white';
 }
 
 interface StyledRoleTextProps {
@@ -658,7 +703,11 @@ interface StyledRoleTextProps {
   className?: string;
 }
 
-export function StyledRoleText({ text, html, className }: StyledRoleTextProps) {
+export const StyledRoleText = React.memo(function StyledRoleText({
+  text,
+  html,
+  className,
+}: StyledRoleTextProps) {
   const rawTemplate = typeof html === 'string' ? html.trim() : '';
   const backgroundUrls = useMemo(() => extractSafeBackgroundUrls(rawTemplate), [rawTemplate]);
   const urlStatuses = useBackgroundUrlStatuses(backgroundUrls);
@@ -672,47 +721,21 @@ export function StyledRoleText({ text, html, className }: StyledRoleTextProps) {
     return ok;
   }, [backgroundUrls, urlStatuses]);
 
-  if (!rawTemplate || typeof DOMParser === 'undefined') {
+  const compiled = useMemo(() => {
+    if (!rawTemplate) return null;
+    return getCompiledRoleTemplate(rawTemplate, allowedLoadedUrls);
+  }, [rawTemplate, allowedLoadedUrls]);
+
+  if (!compiled || !compiled.hasText) {
     return className ? <span className={className}>{text}</span> : <>{text}</>;
   }
 
-  const template = normalizeForumHtml(rawTemplate);
-
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(template, 'text/html');
-    const body = doc.body;
-    if (!body || body.childNodes.length === 0) {
-      return className ? <span className={className}>{text}</span> : <>{text}</>;
-    }
-
-    const hasPlaceholder = HAS_PLACEHOLDER_REGEX.test(template);
-    const tracker = { inserted: false };
-    const nodes: React.ReactNode[] = [];
-    body.childNodes.forEach((child, idx) => {
-      const rendered = renderSafeNode(
-        child,
-        text,
-        hasPlaceholder,
-        tracker,
-        allowedLoadedUrls,
-        0,
-        `rt-${idx}`
-      );
-      if (rendered !== null && rendered !== undefined && rendered !== false) {
-        nodes.push(rendered);
-      }
-    });
-
-    if (nodes.length === 0 || !tracker.inserted) {
-      return className ? <span className={className}>{text}</span> : <>{text}</>;
-    }
-
-    return <span className={className}>{nodes}</span>;
-  } catch {
-    return className ? <span className={className}>{text}</span> : <>{text}</>;
-  }
-}
+  return (
+    <span className={className}>
+      {renderCompiledNodes(compiled.nodes, text, 'rt')}
+    </span>
+  );
+});
 
 interface RoleHtmlStyleEditorProps {
   value: string;

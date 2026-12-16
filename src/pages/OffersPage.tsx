@@ -53,14 +53,19 @@ export function OffersPage({
   useEffect(() => {
     let active = true;
     setLoadingOffers(true);
-    apiFetch<{ offers: Offer[] }>('/api/offers')
+    apiFetch<{ offers: Offer[] }>('/api/offers', { token })
       .then((res) => {
         if (!active) return;
         setOffers(res.offers);
-        if (preselectedOfferId) {
-          const found = res.offers.find((o) => o.id === preselectedOfferId);
-          if (found) setSelectedOffer(found);
-        }
+        setSelectedOffer((prev) => {
+          if (prev) {
+            return res.offers.find((o) => o.id === prev.id) || prev;
+          }
+          if (preselectedOfferId) {
+            return res.offers.find((o) => o.id === preselectedOfferId) || null;
+          }
+          return null;
+        });
       })
       .catch((err) => {
         if (!active) return;
@@ -72,10 +77,11 @@ export function OffersPage({
     return () => {
       active = false;
     };
-  }, [preselectedOfferId]);
+  }, [preselectedOfferId, token]);
 
   const handleOpenOffer = (offer: Offer) => {
     if (!offer.is_open) return;
+    if (offer.eligibility && !offer.eligibility.eligible) return;
     setSelectedOffer(offer);
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -122,6 +128,20 @@ export function OffersPage({
         },
       });
       setSubmitSuccess(res.message);
+      setOffers((prev) =>
+        prev.map((o) =>
+          o.id === selectedOffer.id
+            ? {
+                ...o,
+                eligibility: {
+                  eligible: false,
+                  reason: 'pending',
+                  message: `Vous avez déjà une candidature en cours d’examen pour le poste « ${selectedOffer.title} ». Veuillez attendre la réponse de notre équipe.`,
+                },
+              }
+            : o
+        )
+      );
       setAge('');
       setDiscord('');
       setHasMicrophone('');
@@ -209,7 +229,7 @@ export function OffersPage({
                   Connexion requise pour postuler
                 </h2>
                 <p className="text-sm text-[#a1a1aa] leading-relaxed">
-                  Vous devez être connecté à votre Espace Joueur vérifié afin de déposer une
+                  Vous devez être connecté à votre Espace Membre vérifié afin de déposer une
                   candidature pour le poste de{' '}
                   <strong className="text-white">{selectedOffer.title}</strong>. Votre pseudo et
                   votre e-mail seront pré-remplis automatiquement.
@@ -250,9 +270,43 @@ export function OffersPage({
               <div className="mx-auto max-w-lg rounded-xl border border-yellow-500/45 bg-yellow-500/10 px-4 py-3.5 text-left text-xs text-yellow-100 flex items-start gap-3">
                 <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
-                  Inutile de contacter le staff en privé, en jeu ou par ticket : toutes les
+                  Inutile de contacter le staff en privé, sur les salons ou par ticket : toutes les
                   candidatures sont étudiées et traitées par notre équipe. Suivez l’avancement
-                  directement depuis votre Espace Joueur.
+                  directement depuis votre Espace Membre.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/espace-joueur')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2.5 text-sm font-semibold text-[#050507] transition-colors duration-150 cursor-pointer"
+                >
+                  Suivre mes candidatures
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBackToOffers}
+                  className="rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2.5 text-sm font-medium text-[#e4e4e7] hover:border-zinc-700 hover:text-white cursor-pointer"
+                >
+                  Retour aux postes
+                </button>
+              </div>
+            </div>
+          ) : selectedOffer.eligibility && !selectedOffer.eligibility.eligible ? (
+            <div className="py-8 space-y-5 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-amber-700/35 bg-amber-600/10 text-[#d97706]">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-2 max-w-lg mx-auto">
+                <h2 className="font-display text-lg font-semibold text-white">
+                  {selectedOffer.eligibility.reason === 'accepted'
+                    ? 'Candidature déjà acceptée'
+                    : selectedOffer.eligibility.reason === 'cooldown'
+                      ? `Nouvelle candidature disponible dans ${selectedOffer.eligibility.remaining_days ?? 10} jour${(selectedOffer.eligibility.remaining_days ?? 10) > 1 ? 's' : ''}`
+                      : 'Candidature déjà en attente'}
+                </h2>
+                <p className="text-sm text-[#a1a1aa] leading-relaxed">
+                  {selectedOffer.eligibility.message}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -516,9 +570,9 @@ export function OffersPage({
                     Inutile de relancer l’équipe
                   </p>
                   <p className="text-xs sm:text-sm text-yellow-100/95">
-                    Merci de ne pas contacter le staff en privé, en jeu ou par ticket au sujet de
-                    votre candidature. Toutes les candidatures sont examinées et traitées avec
-                    attention : la réponse apparaîtra directement dans votre Espace Joueur.
+                    Merci de ne pas contacter le staff en privé, dans les salons ou par ticket au
+                    sujet de votre candidature. Toutes les candidatures sont examinées et traitées
+                    avec attention : la réponse apparaîtra directement dans votre Espace Membre.
                   </p>
                 </div>
               </div>
@@ -551,9 +605,9 @@ export function OffersPage({
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-12">
       {/* Header */}
-      <div className="max-w-2xl space-y-3 pb-8 border-b border-[#1f1f26]">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d97706]">
-          Nous rejoindre · Recrutement Nocturna Roleplay
+      <div className="max-w-2xl space-y-3 pb-8 border-b border-white/[0.08]">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
+          Nous rejoindre · Recrutement Nocturna
         </p>
         <h1
           className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white"
@@ -561,9 +615,9 @@ export function OffersPage({
         >
           Rejoindre l’équipe du serveur
         </h1>
-        <p className="text-sm sm:text-base text-[#a1a1aa] leading-relaxed">
+        <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
           Choisissez le poste correspondant à votre profil pour remplir le formulaire de candidature.
-          La connexion à votre Espace Joueur est requise pour postuler.
+          La connexion à votre Espace Membre est requise pour postuler.
         </p>
       </div>
 
@@ -583,68 +637,105 @@ export function OffersPage({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {offers.map((offer, index) => (
-            <article
-              key={offer.id}
-              className="relative overflow-hidden surface-panel surface-panel-hover rounded-2xl p-6 sm:p-8 flex flex-col justify-between"
-            >
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2 text-[#a1a1aa]">
-                    <span className="font-mono font-semibold text-[#d97706] tabular-nums">
-                      0{index + 1}
+          {offers.map((offer, index) => {
+            const elig = offer.eligibility;
+            const isBlockedByEligibility = Boolean(offer.is_open && elig && !elig.eligible);
+            return (
+              <article
+                key={offer.id}
+                className="relative overflow-hidden surface-panel surface-panel-hover rounded-2xl p-6 sm:p-8 flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-[#a1a1aa]">
+                      <span className="font-mono font-semibold text-[#d97706] tabular-nums">
+                        0{index + 1}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{offer.department}</span>
+                    </div>
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                        offer.is_open
+                          ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
+                          : 'border-rose-500/35 bg-rose-500/10 text-rose-400'
+                      }`}
+                    >
+                      {offer.is_open ? 'Recrutement ouvert' : 'Recrutement fermé'}
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{offer.department}</span>
                   </div>
-                  <span
-                    className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-                      offer.is_open
-                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
-                        : 'border-rose-500/35 bg-rose-500/10 text-rose-400'
-                    }`}
-                  >
-                    {offer.is_open ? 'Recrutement ouvert' : 'Recrutement fermé'}
-                  </span>
+
+                  <h2 className="font-display text-2xl font-bold text-white">{offer.title}</h2>
+
+                  {offer.commitment?.trim() ? (
+                    <p className="text-xs text-[#a1a1aa]">{offer.commitment}</p>
+                  ) : null}
+
+                  {isBlockedByEligibility && elig?.message && (
+                    <p
+                      className={`text-xs leading-relaxed pt-1 ${
+                        elig.reason === 'accepted'
+                          ? 'text-emerald-300'
+                          : elig.reason === 'cooldown'
+                            ? 'text-rose-300'
+                            : 'text-amber-300'
+                      }`}
+                    >
+                      {elig.message}
+                    </p>
+                  )}
                 </div>
 
-                <h2 className="font-display text-2xl font-bold text-white">{offer.title}</h2>
-
-                {offer.commitment?.trim() ? (
-                  <p className="text-xs text-[#a1a1aa]">{offer.commitment}</p>
-                ) : null}
-              </div>
-
-              <div className="pt-6 mt-6 border-t border-[#1f1f26] flex items-center justify-between gap-4">
-                <span className="text-xs text-[#a1a1aa]">
-                  {offer.is_open
-                    ? user
-                      ? `Connecté : ${user.pseudo}`
-                      : 'Connexion requise'
-                    : 'Candidatures fermées'}
-                </span>
-                {offer.is_open ? (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenOffer(offer)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-semibold text-[#050507] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    Postuler
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2 text-xs font-semibold text-neutral-500 whitespace-nowrap shrink-0 cursor-not-allowed"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    Fermé
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+                <div className="pt-6 mt-6 border-t border-[#1f1f26] flex items-center justify-between gap-4">
+                  <span className="text-xs text-[#a1a1aa]">
+                    {!offer.is_open
+                      ? 'Candidatures fermées'
+                      : isBlockedByEligibility
+                        ? elig?.reason === 'accepted'
+                          ? 'Candidature acceptée'
+                          : elig?.reason === 'cooldown'
+                            ? `Disponible dans ${elig.remaining_days ?? 10} j`
+                            : 'En attente de réponse'
+                        : user
+                          ? `Connecté : ${user.pseudo}`
+                          : 'Connexion requise'}
+                  </span>
+                  {!offer.is_open ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2 text-xs font-semibold text-neutral-500 whitespace-nowrap shrink-0 cursor-not-allowed"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Fermé
+                    </button>
+                  ) : isBlockedByEligibility ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#1f1f26] bg-[#121216] px-4 py-2 text-xs font-semibold text-neutral-400 whitespace-nowrap shrink-0 cursor-not-allowed"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      {elig?.reason === 'accepted'
+                        ? 'Acceptée'
+                        : elig?.reason === 'cooldown'
+                          ? `Attendre ${elig.remaining_days ?? 10}j`
+                          : 'En attente'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenOffer(offer)}
+                      className="btn-primary-amber inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Postuler
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
